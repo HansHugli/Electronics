@@ -68,7 +68,7 @@ contextBridge.exposeInMainWorld('electronApi', {
   chatClearApiKey: () => invoke('chat-clear-api-key'),
   keyUseFile: () => invoke('key-use-file'),
   keyUseApp: () => invoke('key-use-app'),
-  keyAcceptShared: () => invoke('key-accept-shared'),
+  keyAcceptShared: (token: string) => invoke('key-accept-shared', token),
   chatSetModel: (model: string) => invoke('chat-set-model', model),
   chatSetCircuitMode: (mode: 'always' | 'on-change' | 'never') => invoke('chat-set-circuit-mode', mode),
   chatSetSidebarWidth: (width: number) => invoke('chat-set-sidebar-width', width),

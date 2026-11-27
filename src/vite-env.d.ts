@@ -65,7 +65,8 @@ interface ModelPricingRow {
  */
 type SharedKeyState =
   | { state: 'ok'; file: string; hint: string }
-  | { state: 'changed'; file: string; hint: string }
+  /** `token` identifies the key shown (a truncated hash, not the key); pass it back to confirm exactly that key. */
+  | { state: 'changed'; file: string; hint: string; token: string }
   | { state: 'problem'; file: string; problem: string };
 
 interface AppConfigSafe {
@@ -141,8 +142,8 @@ interface ElectronApi {
   keyUseFile: () => Promise<{ problem: string | null }>;
   /** Go back to a key entered in E101 (to be entered next). */
   keyUseApp: () => Promise<boolean>;
-  /** Confirm the key now in the shared file after it changed. */
-  keyAcceptShared: () => Promise<boolean>;
+  /** Confirm the key shown after the shared file changed (its token); refused if the file changed again. */
+  keyAcceptShared: (token: string) => Promise<boolean>;
   chatSetModel: (model: string) => Promise<string>;
   chatSetCircuitMode: (mode: 'always' | 'on-change' | 'never') => Promise<'always' | 'on-change' | 'never'>;
   chatSetSidebarWidth: (width: number) => Promise<number>;

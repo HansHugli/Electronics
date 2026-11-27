@@ -1,12 +1,13 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { sanitizeConfig, type AppConfig } from './config';
 import type { Cipher } from './secrets';
 import {
   acceptSharedKey,
   activeKey,
+  clearAppKey,
   fingerprint,
   folderProblem,
   keyHint,
@@ -70,6 +71,30 @@ describe('readSharedKey', () => {
     expect(folderProblem(inner)).toMatch(/git repository/);
     expect(readSharedKey(inner).ok).toBe(false);
   });
+  it('refuses a junction that points into a git repository', () => {
+    const repo = folderWith(null);
+    fs.mkdirSync(path.join(repo, '.git'));
+    const inner = path.join(repo, 'keys');
+    fs.mkdirSync(inner);
+    fs.writeFileSync(path.join(inner, 'provider-keys.json'), keys(KEY_A));
+    const link = path.join(folderWith(null), 'looks-private');
+    fs.symlinkSync(inner, link, 'junction');
+    expect(folderProblem(link)).toMatch(/git repository/);
+    expect(readSharedKey(link).ok).toBe(false);
+  });
+  it('refuses a provider-keys.json that is itself a link into a git repository', (ctx) => {
+    const repo = folderWith(null);
+    fs.mkdirSync(path.join(repo, '.git'));
+    fs.writeFileSync(path.join(repo, 'provider-keys.json'), keys(KEY_A));
+    const plain = folderWith(null);
+    try {
+      fs.symlinkSync(path.join(repo, 'provider-keys.json'), path.join(plain, 'provider-keys.json'), 'file');
+    } catch {
+      ctx.skip(); // file symlinks need Developer Mode or admin on Windows
+      return;
+    }
+    expect(readSharedKey(plain).ok).toBe(false);
+  });
   it('refuses a relative folder', () => {
     expect(folderProblem('keys')).toBeTruthy();
   });
@@ -122,8 +147,43 @@ describe('the key source', () => {
     expect(st?.state === 'changed' && st.hint).toBe('…2222');
     const a = activeKey(cfg, cipher);
     expect('error' in a && a.error).toMatch(/changed/);
-    expect(acceptSharedKey(cfg)).toBe(true);
+    expect(acceptSharedKey(cfg, st?.state === 'changed' ? st.token : '')).toBe(true);
     expect(activeKey(cfg, cipher)).toEqual({ key: KEY_B });
+  });
+  it('confirms only the key that was shown: a second change since the banner is refused', () => {
+    const cfg = base();
+    const dir = folderWith(keys(KEY_A));
+    useSharedFile(cfg, dir, cipher);
+    fs.writeFileSync(path.join(dir, 'provider-keys.json'), keys(KEY_B));
+    const shown = sharedKeyState(cfg);
+    const token = shown?.state === 'changed' ? shown.token : '';
+    expect(token).toBeTruthy();
+    expect(KEY_B.includes(token)).toBe(false);
+    fs.writeFileSync(path.join(dir, 'provider-keys.json'), keys(OWN));
+    expect(acceptSharedKey(cfg, token)).toBe(false);
+    expect(sharedKeyState(cfg)?.state).toBe('changed');
+    expect('error' in activeKey(cfg, cipher)).toBe(true);
+  });
+  it("an own key next to source 'file' (typed into an older version) wins", () => {
+    const cfg: AppConfig = { ...withOwnKey(), keySource: 'file', keyFolder: folderWith(keys(KEY_A)), sharedKeySeen: fingerprint(KEY_A) };
+    expect(sharedKeyState(cfg)).toBeNull();
+    expect(activeKey(cfg, cipher)).toEqual({ key: OWN });
+  });
+  it("removing the own key after a rollback stays on 'app' and never falls back to the file", () => {
+    const cfg: AppConfig = { ...withOwnKey(), keySource: 'file', keyFolder: folderWith(keys(KEY_A)), sharedKeySeen: fingerprint(KEY_A) };
+    clearAppKey(cfg, cipher);
+    expect(cfg.keySource).toBe('app');
+    expect(cfg.sharedKeySeen).toBeUndefined();
+    expect(sharedKeyState(cfg)).toBeNull();
+    expect('error' in activeKey(cfg, cipher)).toBe(true);
+  });
+  it("with source 'app' the file is never read", () => {
+    const spy = vi.fn((folder: string) => readSharedKey(folder));
+    const cfg = { ...withOwnKey(), keyFolder: folderWith(keys(KEY_A)) };
+    activeKey(cfg, cipher, spy);
+    sharedKeyState(cfg, spy);
+    publicKeyInfo(cfg, cipher, spy);
+    expect(spy).not.toHaveBeenCalled();
   });
   it('a file that disappears stops chat with a clear reason', () => {
     const cfg = base();
@@ -132,7 +192,7 @@ describe('the key source', () => {
     fs.rmSync(path.join(dir, 'provider-keys.json'));
     expect(sharedKeyState(cfg)?.state).toBe('problem');
     expect('error' in activeKey(cfg, cipher)).toBe(true);
-    expect(acceptSharedKey(cfg)).toBe(false);
+    expect(acceptSharedKey(cfg, fingerprint(KEY_A))).toBe(false);
   });
   it('switching back to the app keeps the folder but forgets the confirmation', () => {
     const cfg = base();

@@ -19,7 +19,7 @@ import {
 import { chooseModel, ModelChoice, normaliseModelSetting } from './modelSelect';
 import { calculateCost, pricingTable } from './pricing';
 import { keyStorageOf, migratePlaintextKey, writeApiKey } from './secrets';
-import { acceptSharedKey, activeKey, folderProblem, publicKeyInfo, sharedKeyOffer, useAppKey, useSharedFile } from './sharedKeys';
+import { acceptSharedKey, activeKey, clearAppKey, folderProblem, publicKeyInfo, sharedKeyOffer, useAppKey, useSharedFile } from './sharedKeys';
 import { DEV_SERVER_URL, isAppUrl, isSafeExternalUrl } from './security';
 import { UsageRecord, UsageStore } from './usageStore';
 
@@ -296,8 +296,9 @@ handle('chat-set-api-key', (_event, apiKey) => {
   const cfg = configStore.update(
     (c) => {
       writeApiKey(c, apiKey, safeStorage);
-      // A key entered in E101 takes the shared file out of the picture at once.
-      if (apiKey.trim()) useAppKey(c);
+      // A key entered in E101 takes the shared file out of the picture at once; an empty
+      // one clears the key and stays on "app" too (see clearAppKey).
+      useAppKey(c);
     },
     { scrubBackup: true },
   );
@@ -305,7 +306,7 @@ handle('chat-set-api-key', (_event, apiKey) => {
 });
 
 handle('chat-clear-api-key', () => {
-  const cfg = configStore.update((c) => writeApiKey(c, undefined, safeStorage), { scrubBackup: true });
+  const cfg = configStore.update((c) => clearAppKey(c, safeStorage), { scrubBackup: true });
   return { hasApiKey: publicKeyInfo(cfg, safeStorage).hasApiKey };
 });
 
@@ -337,8 +338,9 @@ handle('key-use-app', () => {
   return true;
 });
 
-handle('key-accept-shared', () => {
-  configStore.update((c) => void acceptSharedKey(c));
+handle('key-accept-shared', (_event, token) => {
+  if (typeof token !== 'string') throw new Error('Which key to confirm is missing.');
+  configStore.update((c) => void acceptSharedKey(c, token));
   return true;
 });
 

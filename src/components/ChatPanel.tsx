@@ -169,7 +169,8 @@ export default function ChatPanel({
     };
   }, []);
   const acceptSharedKey = async () => {
-    await window.electronApi?.keyAcceptShared();
+    if (sharedKey?.state !== 'changed') return;
+    await window.electronApi?.keyAcceptShared(sharedKey.token);
     window.dispatchEvent(new Event(KEY_CHANGED_EVENT));
   };
 

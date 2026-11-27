@@ -35,13 +35,23 @@ export type KeySource = 'app' | 'file';
 export type SharedKeyRead = { ok: true; key: string; file: string } | { ok: false; problem: string; file: string };
 export type SharedKeyState =
   | { state: 'ok'; file: string; hint: string }
-  | { state: 'changed'; file: string; hint: string }
+  /** `token` identifies the key shown (a truncated hash, not the key); confirming takes it back. */
+  | { state: 'changed'; file: string; hint: string; token: string }
   | { state: 'problem'; file: string; problem: string };
 export type Reader = (folder: string) => SharedKeyRead;
 
-/** The repository a folder is in, if any: it, or a folder above it, has `.git`. */
+/** Where a path really points: links and junctions followed; the path itself when it doesn't exist. */
+function realOf(p: string): string {
+  try {
+    return fs.realpathSync.native(path.resolve(p));
+  } catch {
+    return path.resolve(p);
+  }
+}
+
+/** The repository a folder is in, if any: it, or a folder above it, has `.git`. Links are followed first. */
 export function repoOf(dir: string): string | null {
-  let d = path.resolve(dir);
+  let d = realOf(dir);
   for (;;) {
     if (fs.existsSync(path.join(d, '.git'))) return d;
     const up = path.dirname(d);
@@ -65,6 +75,9 @@ export function readSharedKey(folder: string, provider: string = PROVIDER): Shar
   if (bad) return { ok: false, problem: bad, file };
   try {
     if (!fs.existsSync(file)) return { ok: false, problem: `There is no ${KEY_FILE} in that folder.`, file };
+    // The file itself may be a link into a repository.
+    const realRepo = repoOf(path.dirname(realOf(file)));
+    if (realRepo) return { ok: false, problem: `${KEY_FILE} points into a git repository (${realRepo}). Keys are never kept where \`git add\` could share them; use a plain file in a private folder.`, file };
     if (fs.statSync(file).size > MOST) return { ok: false, problem: `${KEY_FILE} is too big to be a key file.`, file };
     const data: unknown = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
     if (typeof data !== 'object' || data === null || Array.isArray(data)) return { ok: false, problem: `${KEY_FILE} is not a JSON object of keys.`, file };
@@ -87,7 +100,11 @@ export function keyHint(key: string): string {
   return k.length > 8 ? '…' + k.slice(-4) : '…';
 }
 
-export const sourceOf = (cfg: AppConfig): KeySource => (cfg.keySource === 'file' ? 'file' : 'app');
+/**
+ * "file" only while no key of E101's own is stored: switching to the file removes it, so
+ * both together mean an older version had a key typed into it. That key wins.
+ */
+export const sourceOf = (cfg: AppConfig): KeySource => (cfg.keySource === 'file' && !cfg.apiKeyEnc && !cfg.apiKey ? 'file' : 'app');
 
 /** The shared file as the UI should see it; null while the source is "app". */
 export function sharedKeyState(cfg: AppConfig, read: Reader = readSharedKey): SharedKeyState | null {
@@ -95,7 +112,9 @@ export function sharedKeyState(cfg: AppConfig, read: Reader = readSharedKey): Sh
   if (!cfg.keyFolder) return { state: 'problem', file: KEY_FILE, problem: 'No folder is chosen for the shared key file.' };
   const r = read(cfg.keyFolder);
   if (!r.ok) return { state: 'problem', file: r.file, problem: r.problem };
-  return { state: fingerprint(r.key) === cfg.sharedKeySeen ? 'ok' : 'changed', file: r.file, hint: keyHint(r.key) };
+  const fp = fingerprint(r.key);
+  if (fp === cfg.sharedKeySeen) return { state: 'ok', file: r.file, hint: keyHint(r.key) };
+  return { state: 'changed', file: r.file, hint: keyHint(r.key), token: fp };
 }
 
 /** The key chat should use now, or why there is none. */
@@ -122,18 +141,32 @@ export function useSharedFile(cfg: AppConfig, folder: string, cipher: Cipher, re
   return null;
 }
 
+/**
+ * Remove E101's own key and stay on "app". After a rollback the config can hold an own key
+ * next to an old source "file"; removing the key must not bring the file back silently.
+ */
+export function clearAppKey(cfg: AppConfig, cipher: Cipher): void {
+  writeApiKey(cfg, undefined, cipher);
+  useAppKey(cfg);
+}
+
 /** Switch back to a key entered in E101. The folder is kept so switching again is quick. */
 export function useAppKey(cfg: AppConfig): void {
   cfg.keySource = 'app';
   delete cfg.sharedKeySeen;
 }
 
-/** Confirm the key now in the shared file. False when there is no usable key to confirm. */
-export function acceptSharedKey(cfg: AppConfig, read: Reader = readSharedKey): boolean {
+/**
+ * Confirm the key the user was shown (`token`, from the "changed" state). False when there
+ * is no usable key, or when the file changed again since: the user then sees the newer key.
+ */
+export function acceptSharedKey(cfg: AppConfig, token: string, read: Reader = readSharedKey): boolean {
   if (sourceOf(cfg) !== 'file' || !cfg.keyFolder) return false;
   const r = read(cfg.keyFolder);
   if (!r.ok) return false;
-  cfg.sharedKeySeen = fingerprint(r.key);
+  const fp = fingerprint(r.key);
+  if (fp !== token) return false;
+  cfg.sharedKeySeen = fp;
   return true;
 }
 

@@ -112,7 +112,7 @@ export default function SettingsDialog({ onClose }: SettingsDialogProps) {
               )}
               <div className="settings-row">
                 {shared?.state === 'changed' && (
-                  <button type="button" className="modal-btn small primary" onClick={() => keyAction(() => api!.keyAcceptShared().then(() => null))}>
+                  <button type="button" className="modal-btn small primary" onClick={() => keyAction(() => api!.keyAcceptShared(shared.token).then(() => null))}>
                     Use the new key
                   </button>
                 )}
