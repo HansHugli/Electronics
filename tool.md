@@ -28,6 +28,7 @@ E101 is a desktop app for Windows and macOS for learning electronics. You place 
 - **Custom chips**: JSON files in the `chips` folder add new chip types.
 - **Claude chat**: ask about the circuit, or ask it to build, change or invent parts; one reply is one undo step, a Stop button ends it, and it asks before clearing a full board.
 - **Model and usage**: choose Auto, Opus 5.5, Sonnet 5.5 (default) or Haiku 5.5; the $ button shows tokens and an estimated cost per request.
+- **API key**: entered in Settings and encrypted by the system, or read from a shared `provider-keys.json` that other apps use too; a changed shared key waits until you click "Use the new key".
 
 `FEATURES.md` has every detail and shortcut.
 
@@ -43,7 +44,7 @@ E101 is a desktop app for Windows and macOS for learning electronics. You place 
 ## Where its data lives
 
 - The data folder: by default `OneDrive\Documents\e101` on Windows or `OneDrive/e101` on macOS when OneDrive is there, otherwise the app's own folder. It can be changed in Settings. It holds `circuits/` (your `.ecx` files), `chips/` (custom and Claude-made part types) and `autosave-<computer name>.ecx`, one per computer.
-- The app's own folder (`%APPDATA%\e101-electronics` on Windows, the Electron user data folder): `e101-config.json` (the data folder path and settings, with the API key encrypted by the system), `e101-usage.json` (token use) and `tools/` (the downloaded arduino-cli and its AVR core).
+- The app's own folder (`%APPDATA%\e101-electronics` on Windows, the Electron user data folder): `e101-config.json` (the data folder path and settings, with the API key encrypted by the system, or the folder of the shared key file when that is the key's source), `e101-usage.json` (token use) and `tools/` (the downloaded arduino-cli and its AVR core).
 - Files are written to a temporary file first and swapped in, with `.bak` copies; a damaged file is kept aside as `.corrupt-<date>`.
 - The chat conversation is kept in memory only.
 - In git: the code, tests, example sketches (`ino/`), an example chip. Not in git: `dist/`, `node_modules/`, installers.
@@ -55,6 +56,7 @@ E101 is a desktop app for Windows and macOS for learning electronics. You place 
 - A link clicked in the app opens in your browser only if it is an `https` address; the app window itself never leaves the app.
 - Without OneDrive or with the data folder missing, the app says so and uses its own folder.
 - If the system cannot encrypt, the API key is stored as plain text in the config file.
+- The shared key file (`provider-keys.json`, optional) is plain text in a folder you choose; E101 only reads it, refuses a folder inside a git repository and never switches to a changed key without asking. The window only sees where the key comes from and its last four characters.
 - A part with `passthrough` behaviour is drawn but not simulated.
 - Only one copy of the app runs at a time.
 - The installers are unsigned. The `.app` and installer builds were not checked here.
