@@ -136,7 +136,7 @@ When the simulation is running, chip part numbers, pin numbers, and pin labels a
 1. Select a component and click **Probe** in the properties panel
 2. Click **Scope** at the bottom to expand the oscilloscope
 3. Voltage traces appear in real time during simulation, sampled on every simulation step (not just once per frame), so fast signals are drawn correctly
-4. Add up to 6 simultaneous probes
+4. Add several probes at once; each gets its own colour, and after 6 the colours repeat
 5. Remove traces with the "x" button on each tag
 
 ## AVR / Arduino Simulation
@@ -201,7 +201,7 @@ The **Export** menu offers:
 
 ## Custom Chip Definitions
 
-You can add new chip types by placing JSON files in the `chips/` directory next to your data folder.
+You can add new chip types by placing JSON files in the `chips/` folder inside your data folder.
 
 ### Format
 
@@ -233,7 +233,7 @@ The app includes a built-in AI assistant powered by Claude that can understand, 
 
 ### Setup
 
-1. Open **Settings** and add your Anthropic API key. It is stored encrypted on this computer (Windows/macOS secure storage) and never leaves the app except to call the Claude API.
+1. Open **Settings** and add your Anthropic API key. It is stored encrypted on this computer (Windows/macOS secure storage; if the system cannot encrypt, it is stored as plain text in the config file) and never leaves the app except to call the Claude API.
 2. The chat panel appears on the right side of the app
 
 ### Capabilities
@@ -270,7 +270,7 @@ Your circuit is saved automatically about a second after each change. When you r
 - Every file is written safely (to a temporary file first, then swapped in), and the previous autosave and settings are kept as `.bak` copies.
 - The autosave file is per computer (`autosave-<computer name>.ecx`), so two PCs sharing the data folder through OneDrive don't overwrite each other.
 - A damaged autosave or settings file is kept aside (`.corrupt-<date>`) rather than overwritten, and the app tells you.
-- If the data folder (for example in OneDrive) is missing, the app tells you instead of silently switching folders.
+- If the data folder (for example in OneDrive) is missing, the app tells you and uses its own folder until the data folder is back.
 - Only one copy of the app runs at a time; opening it again brings the running one forward.
 
 ## Demos

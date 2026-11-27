@@ -2,6 +2,8 @@
 
 A desktop electronics circuit simulator built with React, TypeScript, and Electron. Build circuits on a realistic breadboard, wire components together, and run analog simulations — including real AVR microcontroller code.
 
+See [tool.md](tool.md) for what the app does, where its data lives and its limits.
+
 ## Getting started
 
 ```bash
