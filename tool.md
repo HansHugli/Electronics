@@ -1,0 +1,60 @@
+---
+title: "E101 Electronics"
+source: "https://github.com/HansHugli/Electronics"
+summary: "A desktop electronics simulator where you build circuits on a breadboard, run them, and can ask Claude to build or explain them."
+updated: "2026-11-27"
+---
+
+# E101 Electronics
+
+## What it does
+
+E101 is a desktop app for Windows and macOS for learning electronics. You place parts on a picture of a real breadboard, wire them, press Run, and the app simulates the circuit: LEDs light, counters count, an oscilloscope shows the voltages. It can run real Arduino (ATmega328P) code. A built-in Claude chat can explain a circuit or build one on the board. It is built with Electron, React and TypeScript.
+
+## Features
+
+- **Breadboard**: two boards with full-length power rails, 5-hole strips and a centre gap; hover a hole to see what it is connected to.
+- **Parts**: power supply (DC or AC), function generator, 7805 regulator, resistor, capacitor, potentiometer, switch and pushbutton, LED, 7-segment display, 5x7 LED matrix, multimeter.
+- **Chips**: 555 timer, CD4026 counter, 74HC00, 74HC04, 74HC08, 74HC32 gates, 74HC595 shift register, 74HC74 flip-flop, LM741 op-amp, ATmega328P, all pinned out like the real parts.
+- **Simulation**: an analog circuit solver at real-time pace, speed 0.25x to 10x, with an Accuracy option for finer steps; values with readouts under the parts.
+- **Why isn't it working?**: a list of problems in plain words, such as a reversed LED, an LED with no resistor, a short, a chip with no power or a floating input; click one to select the part.
+- **Oscilloscope**: probe up to 6 parts and watch their voltages.
+- **Arduino**: load a `.hex` file into the ATmega328P, or write a sketch in the Sketch Editor and compile it with arduino-cli; Serial output at 9600 baud shows in the Serial Monitor.
+- **Editing**: click a pin to start a wire, click another to end it; select, multi-select (Ctrl+click), drag, rotate (R), copy and paste, undo and redo, zoom and pan.
+- **Files**: New, Open, Save, Save As for `.ecx` circuit files; asks before losing unsaved changes.
+- **Autosave**: the circuit is saved about a second after each change and comes back at the next start.
+- **Examples**: Blink, Counter, AVR Blink, 5x7 Matrix and Necklace from the Examples menu.
+- **Export**: a PCB layout preview with routed traces, a KiCad netlist (`.net`) and a parts list (`.csv`).
+- **Custom chips**: JSON files in the `chips` folder add new chip types.
+- **Claude chat**: ask about the circuit, or ask it to build, change or invent parts; one reply is one undo step, a Stop button ends it, and it asks before clearing a full board.
+- **Model and usage**: choose Auto, Opus 5.5, Sonnet 5.5 (default) or Haiku 5.5; the $ button shows tokens and an estimated cost per request.
+
+`FEATURES.md` has every detail and shortcut.
+
+## How to run it
+
+- One-time setup: `npm install` (Node and npm).
+- Run from the code: `npm run electron:dev` (Vite on port 5174 plus Electron).
+- Tests: `npm test` (Vitest: engine accuracy, AI tools, data safety, UI logic, in `test/` and `electron/`). Typecheck: `npm run type-check`, and `npx tsc -p tsconfig.electron.json --noEmit` for the Electron side.
+- Build: `npm run build`. Installers: `npm run package:win` (NSIS) or `npm run package:mac` (dmg), into electron-builder's output folder.
+- Release: conventional commits, then `npm run ship` (version, changelog, tag, build, push); run `npm run package:win` after it for the installer.
+- For a test run that does not touch your real settings, set `E101_USER_DATA` to a scratch folder.
+
+## Where its data lives
+
+- The data folder: by default `OneDrive\Documents\e101` on Windows or `OneDrive/e101` on macOS when OneDrive is there, otherwise the app's own folder. It can be changed in Settings. It holds `circuits/` (your `.ecx` files), `chips/` (custom and Claude-made part types) and `autosave-<computer name>.ecx`, one per computer.
+- The app's own folder (`%APPDATA%\e101-electronics` on Windows, the Electron user data folder): `e101-config.json` (the data folder path and settings, with the API key encrypted by the system), `e101-usage.json` (token use) and `tools/` (the downloaded arduino-cli and its AVR core).
+- Files are written to a temporary file first and swapped in, with `.bak` copies; a damaged file is kept aside as `.corrupt-<date>`.
+- The chat conversation is kept in memory only.
+- In git: the code, tests, example sketches (`ino/`), an example chip. Not in git: `dist/`, `node_modules/`, installers.
+
+## Limits and privacy
+
+- The Claude chat sends your messages, and the circuit if Circuit context allows it, to the Anthropic API with your own API key, and that costs money. Context can be set to never.
+- Compiling a sketch the first time downloads a pinned arduino-cli from Arduino's servers, checked against a known checksum, and then the AVR core. Without a network the sketch editor cannot compile; loading a `.hex` still works.
+- A link clicked in the app opens in your browser only if it is an `https` address; the app window itself never leaves the app.
+- Without OneDrive or with the data folder missing, the app says so and uses its own folder.
+- If the system cannot encrypt, the API key is stored as plain text in the config file.
+- A part with `passthrough` behaviour is drawn but not simulated.
+- Only one copy of the app runs at a time.
+- The installers are unsigned. The `.app` and installer builds were not checked here.
