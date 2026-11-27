@@ -18,7 +18,8 @@ import {
 } from './fsSafe';
 import { chooseModel, ModelChoice, normaliseModelSetting } from './modelSelect';
 import { calculateCost, pricingTable } from './pricing';
-import { keyStorageOf, migratePlaintextKey, readApiKey, writeApiKey } from './secrets';
+import { keyStorageOf, migratePlaintextKey, writeApiKey } from './secrets';
+import { acceptSharedKey, activeKey, folderProblem, publicKeyInfo, sharedKeyOffer, useAppKey, useSharedFile } from './sharedKeys';
 import { DEV_SERVER_URL, isAppUrl, isSafeExternalUrl } from './security';
 import { UsageRecord, UsageStore } from './usageStore';
 
@@ -276,10 +277,11 @@ handle('load-named-circuit', async (_event, name) => {
 
 handle('get-config', () => {
   // Only safe fields: the API key (plain or encrypted) never reaches the renderer.
+  // The renderer learns where the key comes from and its last four characters only.
   const cfg = loadConfig();
   return {
     dataFilePath: cfg.dataFilePath,
-    hasApiKey: keyStorageOf(cfg) !== 'none',
+    ...publicKeyInfo(cfg, safeStorage),
     keyStorage: keyStorageOf(cfg),
     chatModel: normaliseModelSetting(cfg.chatModel),
     sidebarWidth: cfg.sidebarWidth,
@@ -291,13 +293,53 @@ handle('app:get-data-status', () => dataDirStatus());
 
 handle('chat-set-api-key', (_event, apiKey) => {
   if (typeof apiKey !== 'string' || apiKey.length > 500) throw new Error('That API key is not valid.');
-  const cfg = configStore.update((c) => writeApiKey(c, apiKey, safeStorage), { scrubBackup: true });
-  return { hasApiKey: keyStorageOf(cfg) !== 'none' };
+  const cfg = configStore.update(
+    (c) => {
+      writeApiKey(c, apiKey, safeStorage);
+      // A key entered in E101 takes the shared file out of the picture at once.
+      if (apiKey.trim()) useAppKey(c);
+    },
+    { scrubBackup: true },
+  );
+  return { hasApiKey: publicKeyInfo(cfg, safeStorage).hasApiKey };
 });
 
 handle('chat-clear-api-key', () => {
-  configStore.update((c) => writeApiKey(c, undefined, safeStorage), { scrubBackup: true });
-  return { hasApiKey: false };
+  const cfg = configStore.update((c) => writeApiKey(c, undefined, safeStorage), { scrubBackup: true });
+  return { hasApiKey: publicKeyInfo(cfg, safeStorage).hasApiKey };
+});
+
+// ---- Shared key file (provider-keys.json, see sharedKeys.ts) ---- //
+
+handle('key-use-file', async (event) => {
+  const win = windowOf(event);
+  const current = loadConfig();
+  const options: Electron.OpenDialogOptions = {
+    title: 'Choose the folder that holds provider-keys.json',
+    defaultPath: current.keyFolder,
+    properties: ['openDirectory'],
+  };
+  const picked = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+  if (picked.canceled || !picked.filePaths[0]) return { problem: null };
+  const folder = picked.filePaths[0];
+  let problem = folderProblem(folder);
+  if (!problem) {
+    // Check before writing, so a refused folder changes nothing.
+    const trial = { ...current };
+    problem = useSharedFile(trial, folder, safeStorage);
+    if (!problem) configStore.update((c) => void useSharedFile(c, folder, safeStorage), { scrubBackup: true });
+  }
+  return { problem };
+});
+
+handle('key-use-app', () => {
+  configStore.update((c) => useAppKey(c));
+  return true;
+});
+
+handle('key-accept-shared', () => {
+  configStore.update((c) => void acceptSharedKey(c));
+  return true;
 });
 
 handle('chat-set-model', (_event, model) => {
@@ -371,15 +413,14 @@ handle('chat-send', async (event, rawPayload) => {
   const componentCatalog = typeof payload.componentCatalog === 'string' ? payload.componentCatalog.slice(0, MAX_CONTEXT_CHARS) : '';
   const userText = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
 
-  const apiKey = readApiKey(loadConfig(), safeStorage);
-  if (!apiKey) {
-    event.sender.send('chat-stream-error', {
-      requestId,
-      kind: 'no_key',
-      message: 'No Anthropic API key is set. Add one in Settings.',
-    });
+  // Read for every message, so a key replaced in the shared file is used on the
+  // next one (once confirmed), without a restart.
+  const active = activeKey(loadConfig(), safeStorage);
+  if ('error' in active) {
+    event.sender.send('chat-stream-error', { requestId, kind: 'no_key', message: active.error });
     return { started: false };
   }
+  const apiKey = active.key;
   if (!userText.trim()) throw new Error('The message is empty.');
 
   // Main keeps each conversation's full content blocks (W4).
@@ -409,6 +450,7 @@ handle('chat-send', async (event, rawPayload) => {
       recordUsage(model, usage, cost, rounds);
     },
     isTrustedSender: (e) => isTrustedEvent(e),
+    authHint: () => sharedKeyOffer(loadConfig(), safeStorage),
   });
   return { started: true };
 });

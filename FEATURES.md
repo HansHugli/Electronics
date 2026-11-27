@@ -234,6 +234,7 @@ The app includes a built-in AI assistant powered by Claude that can understand, 
 ### Setup
 
 1. Open **Settings** and add your Anthropic API key. It is stored encrypted on this computer (Windows/macOS secure storage; if the system cannot encrypt, it is stored as plain text in the config file) and never leaves the app except to call the Claude API.
+   - **Or use a shared key file:** if several apps on this computer use the same key, choose **Use the shared key file…** and pick the folder that holds `provider-keys.json` (the file SynthForge writes, e.g. `{ "anthropic": "sk-ant-…" }`). E101 then reads its `anthropic` key and removes the one stored in E101. To replace the key later, edit the file once; E101 shows "the key changed" and waits for you to click **Use the new key** before using it. **Enter a key in E101 instead** switches back. The file is plain text, so keep it in a private folder; a folder inside a git repository is refused.
 2. The chat panel appears on the right side of the app
 
 ### Capabilities

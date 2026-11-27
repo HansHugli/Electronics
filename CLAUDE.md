@@ -41,7 +41,7 @@ How to work on this project (rules, design notes, checks, gaps and lessons) live
   - Fallback (no OneDrive): `<Electron userData>/e101.json`
   - macOS OneDrive path: `~/Library/CloudStorage/OneDrive-Personal/e101/`
   - Windows OneDrive path: `%USERPROFILE%\OneDrive\Documents\e101\`
-- **Config file:** `<Electron userData>/e101-config.json` — stores `dataFilePath` (never moves)
+- **Config file:** `<Electron userData>/e101-config.json` — stores `dataFilePath` (never moves), the API key encrypted with safeStorage, and the key source (`keySource`, `keyFolder`, `sharedKeySeen`): the key can instead be read from a shared `provider-keys.json` the user picks (`electron/sharedKeys.ts`). The renderer sees the source and the key's last four characters only.
 - **Settings dialog:** Accessible from the sidebar; allows browsing/changing the data file folder and optionally moving the existing file
 
 ## App Component Types

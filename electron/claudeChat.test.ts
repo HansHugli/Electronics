@@ -118,6 +118,24 @@ describe('runChat', () => {
     expect(validateHistory(conversation.messages)).toBeNull();
   });
 
+  it('adds the shared key file hint to a rejected key, and only there', async () => {
+    const auth = new AnthropicSdk.AuthenticationError(401, { type: 'error', error: { type: 'authentication_error' } }, 'invalid x-api-key', new Headers());
+    const authHint = vi.fn(() => 'The shared key file has a different key (…1111).');
+    const { client } = stubClient([auth]);
+    const { wc, sent } = fakeWebContents();
+    const conversation = { id: 'c', messages: [userTurn('hi', '')], updated: 0 };
+    await runChat(wc as never, { apiKey: 'x', choice, conversation, componentCatalog: '', requestId: 'r-auth', onUsage: vi.fn(), isTrustedSender: () => true, client, authHint });
+    const err = sent.find((s) => s.channel === 'chat-stream-error');
+    expect(err?.payload.kind).toBe('auth');
+    expect(err?.payload.message).toMatch(/API key was rejected.*shared key file has a different key \(…1111\)/);
+
+    const other = stubClient([new AnthropicSdk.APIConnectionError({ message: 'x' })]);
+    const second = fakeWebContents();
+    const hint2 = vi.fn(() => 'should not appear');
+    await runChat(second.wc as never, { apiKey: 'x', choice, conversation: { id: 'c2', messages: [userTurn('hi', '')], updated: 0 }, componentCatalog: '', requestId: 'r-conn', onUsage: vi.fn(), isTrustedSender: () => true, client: other.client, authHint: hint2 });
+    expect(hint2).not.toHaveBeenCalled();
+  });
+
   it('drops the user turn when the very first request fails, so a retry is clean', async () => {
     const { client } = stubClient([new AnthropicSdk.APIConnectionError({ message: 'x' })]);
     const conversation = { id: 'c', messages: [userTurn('hi', '')], updated: 0 };

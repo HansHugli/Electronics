@@ -6,6 +6,7 @@ import { COMPONENT_DEFINITIONS } from '../data/components';
 import { BOARD_X_OFFSET, GRID_H, GRID_W } from '../data/breadboard';
 import { renderCircuitContext, renderComponentCatalog } from '../ai/circuitContext';
 import { RequestBudget } from '../ai/toolValidation';
+import { KEY_CHANGED_EVENT } from './SettingsDialog';
 
 interface ToolCallResult {
   success: boolean;
@@ -123,6 +124,7 @@ export default function ChatPanel({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [hasApiKey, setHasApiKey] = useState(false);
+  const [sharedKey, setSharedKey] = useState<SharedKeyState | null>(null);
   const [model, setModel] = useState(DEFAULT_MODEL);
   const [circuitMode, setCircuitMode] = useState<CircuitMode>('on-change');
   const [sending, setSending] = useState(false);
@@ -142,10 +144,34 @@ export default function ChatPanel({
     if (!window.electronApi?.getConfig) return;
     window.electronApi.getConfig().then((cfg) => {
       setHasApiKey(!!cfg.hasApiKey);
+      setSharedKey(cfg.sharedKey ?? null);
       if (cfg.chatModel) setModel(cfg.chatModel);
       if (cfg.circuitContextMode) setCircuitMode(cfg.circuitContextMode);
     }).catch(() => {});
   }, []);
+
+  // The key can change in Settings or, for the shared key file, outside E101:
+  // read its state again after a change and when the window comes back.
+  useEffect(() => {
+    const api = window.electronApi;
+    if (!api?.getConfig) return;
+    const again = () => {
+      api.getConfig().then((cfg) => {
+        setHasApiKey(!!cfg.hasApiKey);
+        setSharedKey(cfg.sharedKey ?? null);
+      }).catch(() => {});
+    };
+    window.addEventListener('focus', again);
+    window.addEventListener(KEY_CHANGED_EVENT, again);
+    return () => {
+      window.removeEventListener('focus', again);
+      window.removeEventListener(KEY_CHANGED_EVENT, again);
+    };
+  }, []);
+  const acceptSharedKey = async () => {
+    await window.electronApi?.keyAcceptShared();
+    window.dispatchEvent(new Event(KEY_CHANGED_EVENT));
+  };
 
   const handleModelChange = async (m: string) => {
     setModel(m);
@@ -377,6 +403,15 @@ export default function ChatPanel({
       </div>
 
       <div className="chat-messages" ref={scrollRef}>
+        {sharedKey?.state === 'changed' && (
+          <div style={noticeStyle} role="alert">
+            <p style={{ margin: '0 0 8px' }}>
+              The key in the shared key file is now <strong>{sharedKey.hint}</strong>. E101 won't use it until you confirm it.
+            </p>
+            <button type="button" className="modal-btn small primary" onClick={acceptSharedKey}>Use the new key</button>{' '}
+            <button type="button" className="modal-btn small" onClick={onOpenSettings}>Settings…</button>
+          </div>
+        )}
         {messages.length === 0 && (
           <div className="chat-empty">
             {hasApiKey ? (

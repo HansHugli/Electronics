@@ -24,6 +24,7 @@ npm run electron:dev
 - "Why isn't it working?" warnings: reversed or unprotected LEDs, short circuits, unpowered chips, floating inputs
 - Oscilloscope with multi-channel voltage probing
 - In-app Claude AI assistant that can build circuits directly on the board via tool use
+- API key entered in E101 (encrypted by the OS) or read from a shared `provider-keys.json` used by other apps too; a changed shared key waits for your confirmation
 - AI can create new component types on the fly (sensors, tubes, relays, etc.)
 - Claude 5.5 models (Sonnet 5.5 by default; Auto picks Haiku/Sonnet/Opus 5.5 once per conversation), validated tool calls, one undo step per AI change, and a Stop button
 - Undo/redo, copy/paste, multi-select, component rotation

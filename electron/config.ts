@@ -16,6 +16,12 @@ export interface AppConfig {
   apiKey?: string;
   /** API key encrypted with Electron safeStorage, base64. */
   apiKeyEnc?: string;
+  /** Where the API key comes from: entered in E101 ("app", the default) or the shared provider-keys.json ("file"). */
+  keySource?: 'app' | 'file';
+  /** The folder of the shared key file, once chosen. */
+  keyFolder?: string;
+  /** Fingerprint of the shared key the user last confirmed (see sharedKeys.ts). */
+  sharedKeySeen?: string;
   chatModel?: string;
   sidebarWidth?: number;
   circuitContextMode?: CircuitContextMode;
@@ -37,6 +43,9 @@ export function sanitizeConfig(raw: Record<string, unknown>, defaults: AppConfig
   else filled = true;
   if (typeof raw.apiKey === 'string' && raw.apiKey) cfg.apiKey = raw.apiKey;
   if (typeof raw.apiKeyEnc === 'string' && raw.apiKeyEnc) cfg.apiKeyEnc = raw.apiKeyEnc;
+  if (raw.keySource === 'app' || raw.keySource === 'file') cfg.keySource = raw.keySource;
+  if (typeof raw.keyFolder === 'string' && raw.keyFolder) cfg.keyFolder = raw.keyFolder;
+  if (typeof raw.sharedKeySeen === 'string' && raw.sharedKeySeen) cfg.sharedKeySeen = raw.sharedKeySeen;
   if (typeof raw.chatModel === 'string') cfg.chatModel = raw.chatModel;
   if (typeof raw.sidebarWidth === 'number' && Number.isFinite(raw.sidebarWidth)) cfg.sidebarWidth = raw.sidebarWidth;
   if (raw.circuitContextMode === 'always' || raw.circuitContextMode === 'on-change' || raw.circuitContextMode === 'never') {

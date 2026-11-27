@@ -58,11 +58,29 @@ interface ModelPricingRow {
   legacy?: boolean;
 }
 
+/**
+ * ok: the file's key is confirmed and in use. changed: the file holds a different
+ * key than the one confirmed; chat waits until the user confirms it. problem: the
+ * file is missing, unreadable or has no "anthropic" key.
+ */
+type SharedKeyState =
+  | { state: 'ok'; file: string; hint: string }
+  | { state: 'changed'; file: string; hint: string }
+  | { state: 'problem'; file: string; problem: string };
+
 interface AppConfigSafe {
   dataFilePath: string;
   hasApiKey?: boolean;
   /** How the key is stored: encrypted with the OS keychain, or plaintext where that isn't available. */
   keyStorage?: 'encrypted' | 'plaintext' | 'none';
+  /** Where the key comes from: entered in E101, or the shared provider-keys.json. */
+  keySource?: 'app' | 'file';
+  /** The folder of the shared key file, when one was chosen. */
+  keyFolder?: string | null;
+  /** The last four characters of the key in use, e.g. "…a1b2"; never the key. */
+  keyHint?: string | null;
+  /** The shared file's state; null while the source is "app". */
+  sharedKey?: SharedKeyState | null;
   chatModel?: string;
   sidebarWidth?: number;
   circuitContextMode?: 'always' | 'on-change' | 'never';
@@ -119,6 +137,12 @@ interface ElectronApi {
   // Claude Chat
   chatSetApiKey: (apiKey: string) => Promise<{ hasApiKey: boolean }>;
   chatClearApiKey: () => Promise<{ hasApiKey: boolean }>;
+  /** Pick the folder of provider-keys.json and use its key; E101's own stored key is removed. */
+  keyUseFile: () => Promise<{ problem: string | null }>;
+  /** Go back to a key entered in E101 (to be entered next). */
+  keyUseApp: () => Promise<boolean>;
+  /** Confirm the key now in the shared file after it changed. */
+  keyAcceptShared: () => Promise<boolean>;
   chatSetModel: (model: string) => Promise<string>;
   chatSetCircuitMode: (mode: 'always' | 'on-change' | 'never') => Promise<'always' | 'on-change' | 'never'>;
   chatSetSidebarWidth: (width: number) => Promise<number>;

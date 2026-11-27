@@ -52,6 +52,8 @@ export interface RunChatRequest {
   isTrustedSender: (event: Electron.IpcMainEvent) => boolean;
   /** Test hook: inject a client. */
   client?: Pick<Anthropic, 'messages'>;
+  /** After the API rejected the key: an extra sentence to add, or null (the shared key file's offer). */
+  authHint?: () => string | null;
 }
 
 // ---- System Prompt ---- //
@@ -337,7 +339,13 @@ export async function runChat(webContents: WebContents, req: RunChatRequest): Pr
       notice('cancelled', 'Stopped.');
       send(webContents, 'chat-stream-done', { requestId, stopReason: 'cancelled', usage: total, cost, rounds, model });
     } else {
-      const { kind, message } = describeError(err, model);
+      const described = describeError(err, model);
+      const { kind } = described;
+      let { message } = described;
+      if (kind === 'auth') {
+        const hint = req.authHint?.();
+        if (hint) message += ' ' + hint;
+      }
       // The API never accepted this turn's request: drop the unanswered user
       // turn so a retry doesn't send it twice. Mid-loop, close the turn instead.
       const msgs = conversation.messages;
