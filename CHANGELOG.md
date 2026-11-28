@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.2.1](https://github.com/HansHugli/Electronics/compare/v0.2.0...v0.2.1) (2026-11-28)
+
+
+### Features
+
+* **chat:** the API key can come from a shared provider-keys.json ([2836389](https://github.com/HansHugli/Electronics/commit/2836389e0bd86d7ee113da337be6fd70cdf340cf))
+
+
+### Bug Fixes
+
+* **keys:** confirm only the key shown, follow links, and never fall back to the file ([06c440e](https://github.com/HansHugli/Electronics/commit/06c440e25b9bd77044e8b328cad520a852072683))
+
+
+### Documentation
+
+* add tool.md ([2a3fdbb](https://github.com/HansHugli/Electronics/commit/2a3fdbb0b50d2ffdc9bc5e7fa35f8b235c10a1a7))
+* bring the README in line with the code ([0d84ba1](https://github.com/HansHugli/Electronics/commit/0d84ba15d6ed27aece018e44383702b1e2184882))
+* **tool:** the shared key file ([eff2642](https://github.com/HansHugli/Electronics/commit/eff2642b307410d82bb7ca2fa70888292479ee80))
+
+
+### Build System
+
+* keep the Intel HEX files as LF text ([1bead88](https://github.com/HansHugli/Electronics/commit/1bead88e40412a23cce261e26f31469ebc44f21c))
+* store and check out LF line endings ([a5b8c8f](https://github.com/HansHugli/Electronics/commit/a5b8c8f60c4ad4ef683a12b265412d5841ee519c))
+
 ## [0.2.0](https://github.com/HansHugli/Electronics/compare/v0.1.16...v0.2.0) (2026-10-19)
 
 
