@@ -14,7 +14,8 @@
   "packageFiles": ["package.json"],
   "bumpFiles": [
     "package.json",
-    "package-lock.json"
+    "package-lock.json",
+    { "filename": "tool.md", "updater": "scripts/version-updater.cts" }
   ],
   "scripts": {
     "postbump": "git add README.md FEATURES.md"

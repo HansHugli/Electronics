@@ -3,6 +3,7 @@ title: "E101 Electronics"
 source: "https://github.com/HansHugli/Electronics"
 summary: "A desktop electronics simulator where you build circuits on a breadboard, run them, and can ask Claude to build or explain them."
 updated: "2026-12-07"
+version: "0.3.0"
 ---
 
 # E101 Electronics
@@ -33,9 +34,16 @@ E101 is a desktop app for Windows and macOS for learning electronics. You place 
 
 `FEATURES.md` has every detail and shortcut.
 
+## Set up instructions
+
+- To use the app: run the installer (`E101 Electronics Setup <version>.exe` on Windows, the dmg on macOS). On Windows it installs for the current user, without an administrator prompt.
+- For the Claude chat: enter your Anthropic API key in Settings, or point Settings at a shared `provider-keys.json`. Everything else works without a key.
+- To write sketches in the app: nothing to install; the first compile downloads arduino-cli by itself.
+- To work on the code: Node and npm, then `npm install`.
+
 ## How to run it
 
-- One-time setup: `npm install` (Node and npm).
+- The installed app: start "E101 Electronics" from the Start menu or the Applications folder.
 - Run from the code: `npm run electron:dev` (Vite on port 5174 plus Electron).
 - Tests: `npm test` (Vitest: engine accuracy, AI tools, data safety, UI logic, in `test/` and `electron/`). Typecheck: `npm run type-check`, and `npx tsc -p tsconfig.electron.json --noEmit` for the Electron side.
 - Build: `npm run build`. Installers: `npm run package:win` (NSIS) or `npm run package:mac` (dmg), into electron-builder's output folder.
@@ -61,3 +69,12 @@ E101 is a desktop app for Windows and macOS for learning electronics. You place 
 - A part with `passthrough` behaviour is drawn but not simulated.
 - Only one copy of the app runs at a time.
 - The installers are unsigned. The `.app` and installer builds were not checked here.
+
+## Notes & Troubleshooting
+
+- A 7-segment display stays dark: check its kind. Common cathode needs COM on − and segments driven high; common anode needs COM on + and segments pulled low through a resistor. "Why isn't it working?" names the fault.
+- A counter chip such as the CD4026 drives segments high, so a common-anode display needs inverters in between: see the example "7-segment counter (common anode)".
+- The Serial Monitor's input line is greyed out: the reason is shown beside it (the simulation is stopped, no program is loaded, or the ATmega328P has no power or is held in reset).
+- Text sent to a sketch does nothing: the sketch has to read it with `Serial.read()`. The AVR Blink example does not read.
+- Started from a VS Code terminal, the app exits at once, because VS Code sets `ELECTRON_RUN_AS_NODE`. Remove that variable first, or start the app from the Start menu.
+- `npm run release` raises only the last number while the version is below 1.0. Use `npm run release:minor` for a release with new features.
