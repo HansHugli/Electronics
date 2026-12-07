@@ -1315,6 +1315,9 @@ class AvrElem extends Elem {
     }
     res.serialOutput = b.serialOutput.join('');
     res.serialLength = b.serialTotal;
+    const baud = b.serialBaud;
+    if (baud === null) delete res.serialBaud;
+    else res.serialBaud = baud;
     res.running = this.held ? 0 : 1;
     if (!this.powered) {
       setWarning(res, 'unpowered', 'The ATmega has no power — connect VCC (pin 7) and AVCC (pin 20) to +, and GND (pins 8 and 22) to −.');
