@@ -203,8 +203,10 @@ export const COMPONENT_DEFINITIONS: Record<string, ComponentDefinition> = {
     width: 2,
     height: 5,
     color: '#1a1a1a',
-    // Common-cathode 10-pin display (e.g. 5161AS): 1 e, 2 d, 3 COM, 4 c, 5 DP,
-    // 6 b, 7 a, 8 COM, 9 f, 10 g. Both COM pins are connected inside the part.
+    // 10-pin display: 1 e, 2 d, 3 COM, 4 c, 5 DP, 6 b, 7 a, 8 COM, 9 f, 10 g.
+    // Both COM pins are connected inside the part. They are the shared cathode
+    // (common cathode, e.g. 5161AS) or the shared anode (common anode, e.g.
+    // 5161BS), chosen by the `common` property; both use this same pinout.
     // (Pin 8 keeps the id 'vcc' so saved circuits still load; it is a COM pin.)
     pins: dipPins([
       { id: 'e',   label: 'e',   type: 'input' },
@@ -220,6 +222,9 @@ export const COMPONENT_DEFINITIONS: Record<string, ComponentDefinition> = {
     ]),
     properties: {
       color: { label: 'Color', default: 'red' },
+      // 'cathode' (e.g. 5161AS) or 'anode' (e.g. 5161BS). Missing means
+      // cathode. See src/engine/sevenSegPolarity.ts.
+      common: { label: 'Common Pin (cathode / anode)', default: 'cathode' },
     },
   },
   cd4026: {
