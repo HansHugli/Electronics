@@ -3,6 +3,7 @@ import type { PlacedComponent } from '../../src/types';
 import {
   MONITOR_BAUD, receivers, controllers, chooseReceiver, hasProgram, sendStatus,
   REASON_NO_ATMEGA, REASON_NOT_RUNNING, reasonNoProgram,
+  reasonHeldInReset, reasonUnpowered, reasonChipStopped,
   LINE_ENDINGS, applyLineEnding, baudLine, textToSend, NOT_SENT_MESSAGE,
 } from '../../src/components/serialMonitorLogic';
 
@@ -121,6 +122,47 @@ describe('sendStatus', () => {
     const parts = [mcu('u1', { hex: ':00' }), mcu('u2')];
     expect(sendStatus(parts, true, 'u1')).toEqual({ canSend: true });
     expect(sendStatus(parts, true, 'u2')).toEqual({ canSend: false, reason: reasonNoProgram('u2') });
+  });
+});
+
+describe('sendStatus with a stopped chip', () => {
+  it('can send while the chosen chip is running', () => {
+    expect(sendStatus([mcu('u1', {}, { programLoaded: 1, running: 1 })], true, 'u1')).toEqual({ canSend: true });
+  });
+  it('explains a chip held in reset', () => {
+    const s = sendStatus([mcu('u1', {}, { programLoaded: 1, running: 0, stopReason: 'reset' })], true, 'u1');
+    expect(s).toEqual({ canSend: false, reason: reasonHeldInReset('u1') });
+    expect(reasonHeldInReset('u1')).toContain('u1');
+    expect(reasonHeldInReset('u1')).toContain('RESET');
+  });
+  it('explains a chip with no power', () => {
+    const s = sendStatus([mcu('u1', {}, { programLoaded: 1, running: 0, stopReason: 'unpowered' })], true, 'u1');
+    expect(s).toEqual({ canSend: false, reason: reasonUnpowered('u1') });
+    const r = reasonUnpowered('u1');
+    expect(r).toContain('u1');
+    expect(r).toContain('VCC');
+    expect(r).toContain('GND');
+  });
+  it('gives the plain reason when the engine gives no stop reason', () => {
+    const s = sendStatus([mcu('u1', { hex: ':00' }, { running: 0 })], true, 'u1');
+    expect(s).toEqual({ canSend: false, reason: reasonChipStopped('u1') });
+    expect(reasonChipStopped('u1')).toBe('u1 is not running: check that RESET is high and VCC/GND are wired.');
+  });
+  it('does not block before the first tick has set running', () => {
+    expect(sendStatus([mcu('u1', { hex: ':00' })], true, 'u1')).toEqual({ canSend: true });
+    expect(sendStatus([mcu('u1', { hex: ':00' }, { running: undefined })], true, 'u1')).toEqual({ canSend: true });
+  });
+  it('blocks only when the stopped chip is the chosen one', () => {
+    const parts = [
+      mcu('u1', {}, { programLoaded: 1, running: 1 }),
+      mcu('u2', {}, { programLoaded: 1, running: 0, stopReason: 'reset' }),
+    ];
+    expect(sendStatus(parts, true, 'u1')).toEqual({ canSend: true });
+    expect(sendStatus(parts, true, 'u2')).toEqual({ canSend: false, reason: reasonHeldInReset('u2') });
+  });
+  it('names a missing program before a stopped chip', () => {
+    const s = sendStatus([mcu('u1', {}, { programLoaded: 0, running: 0 })], true, 'u1');
+    expect(s).toEqual({ canSend: false, reason: reasonNoProgram('u1') });
   });
 });
 

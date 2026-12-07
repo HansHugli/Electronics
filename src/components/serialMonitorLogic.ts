@@ -1,7 +1,8 @@
 /**
  * The Serial Monitor's decisions, kept out of the React component so they can
  * be tested on their own: which ATmega328P receives typed text, whether
- * sending is possible (and why not), the line ending to add, and the line
+ * sending is possible (and why not: no chip, simulation stopped, no program,
+ * or the chosen chip held in reset or unpowered), the line ending to add, and the line
  * that warns about a sketch baud rate other than the monitor's 9600.
  */
 import type { PlacedComponent } from '../types';
@@ -69,6 +70,15 @@ export const REASON_NOT_RUNNING = 'Run the simulation to send text to the ATmega
 export function reasonNoProgram(id: string): string {
   return `${id} has no program loaded. Load a sketch or hex file first.`;
 }
+export function reasonHeldInReset(id: string): string {
+  return `${id} is held in reset: set RESET (pin 1) high to send text.`;
+}
+export function reasonUnpowered(id: string): string {
+  return `${id} has no power: wire VCC (pin 7) and AVCC (pin 20) to +, and GND (pins 8 and 22) to −, to send text.`;
+}
+export function reasonChipStopped(id: string): string {
+  return `${id} is not running: check that RESET is high and VCC/GND are wired.`;
+}
 
 export type SendStatus = { canSend: true } | { canSend: false; reason: string };
 
@@ -84,6 +94,14 @@ export function sendStatus(
   const id = chooseReceiver(list.map((c) => ({ id: c.id, label: c.id })), chosenId);
   const chosen = list.find((c) => c.id === id) ?? list[0];
   if (!hasProgram(chosen)) return { canSend: false, reason: reasonNoProgram(chosen.id) };
+  // The engine sets running to 0 while the chip is held in reset or unpowered.
+  // A missing value (before the first tick after Start) does not block.
+  const s = chosen.state ?? {};
+  if (s.running === 0) {
+    if (s.stopReason === 'reset') return { canSend: false, reason: reasonHeldInReset(chosen.id) };
+    if (s.stopReason === 'unpowered') return { canSend: false, reason: reasonUnpowered(chosen.id) };
+    return { canSend: false, reason: reasonChipStopped(chosen.id) };
+  }
   return { canSend: true };
 }
 

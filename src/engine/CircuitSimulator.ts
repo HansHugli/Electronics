@@ -1186,7 +1186,9 @@ class LedMatrixElem extends Elem {
 
 // --- ATmega328P ---------------------------------------------------------------
 
-interface AvrPersist { inputLevels: Record<string, boolean>; resetLow: boolean; rEff: Record<string, number>; hexSeen: string | null | undefined; firmwareError?: string }
+interface AvrPersist { inputLevels: Record<string, boolean>; resetLow: boolean; rEff: Record<string, number>; hexSeen: string | null | undefined; firmwareError?: string;
+  /** Why a chip with a program is stopped (set each chunk; absent while it runs). */
+  stopReason?: 'reset' | 'unpowered' }
 
 class AvrElem extends Elem {
   bridge: AVRBridge | undefined;
@@ -1219,6 +1221,10 @@ class AvrElem extends Elem {
     if (vr < AVR_FAMILY.vil * vs) this.ps.resetLow = true;
     else if (vr > AVR_FAMILY.vih * vs) this.ps.resetLow = false;
     this.held = !this.loaded || !this.powered || this.ps.resetLow;
+    // No power is checked first: with no supply, the RESET level means nothing.
+    if (this.loaded && !this.powered) this.ps.stopReason = 'unpowered';
+    else if (this.loaded && this.ps.resetLow) this.ps.stopReason = 'reset';
+    else delete this.ps.stopReason;
     if (!b) return;
     if (b.isLoaded()) b.holdReset(this.held);
     if (this.held) return;
@@ -1319,6 +1325,8 @@ class AvrElem extends Elem {
     if (baud === null) delete res.serialBaud;
     else res.serialBaud = baud;
     res.running = this.held ? 0 : 1;
+    if (this.held && this.ps.stopReason) res.stopReason = this.ps.stopReason;
+    else delete res.stopReason;
     if (!this.powered) {
       setWarning(res, 'unpowered', 'The ATmega has no power — connect VCC (pin 7) and AVCC (pin 20) to +, and GND (pins 8 and 22) to −.');
     } else if (this.limited) {
@@ -1442,10 +1450,18 @@ export class CircuitSimulator {
     return this.avrBridges.get(componentId)?.isLoaded() ?? false;
   }
 
-  /** Send text to an ATmega's serial input (Serial.read() in the sketch). */
+  /**
+   * Send text to an ATmega's serial input (Serial.read() in the sketch).
+   * Returns false and delivers nothing for an unknown id, no program, or a chip
+   * the last tick found stopped (RESET held low, or no VCC/GND): its reset would
+   * drop the text anyway. Before the first tick the state is unknown and the
+   * text is queued.
+   */
   sendSerial(componentId: string, text: string): boolean {
     const bridge = this.avrBridges.get(componentId);
     if (!bridge || !bridge.isLoaded()) return false;
+    const ps = this.persist.get(`${componentId}\u0000avr`) as AvrPersist | undefined;
+    if (ps?.stopReason) return false;
     bridge.sendSerial(text);
     return true;
   }
