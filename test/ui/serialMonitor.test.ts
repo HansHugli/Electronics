@@ -3,8 +3,26 @@ import type { PlacedComponent } from '../../src/types';
 import {
   MONITOR_BAUD, receivers, controllers, chooseReceiver, hasProgram, sendStatus,
   REASON_NO_ATMEGA, REASON_NOT_RUNNING, reasonNoProgram,
-  LINE_ENDINGS, applyLineEnding, baudLine,
+  LINE_ENDINGS, applyLineEnding, baudLine, textToSend, NOT_SENT_MESSAGE,
 } from '../../src/components/serialMonitorLogic';
+
+describe('textToSend', () => {
+  it('adds the newline when chosen', () => {
+    expect(textToSend('hello', 'newline')).toBe('hello\n');
+  });
+  it('sends text as typed with no line ending', () => {
+    expect(textToSend('hello', 'none')).toBe('hello');
+  });
+  it('lets an empty line be sent as a bare newline', () => {
+    expect(textToSend('', 'newline')).toBe('\n');
+  });
+  it('sends nothing for empty text with no line ending', () => {
+    expect(textToSend('', 'none')).toBeNull();
+  });
+  it('has a not-sent message that names the ATmega328P', () => {
+    expect(NOT_SENT_MESSAGE).toMatch(/ATmega328P/);
+  });
+});
 
 function part(
   id: string,

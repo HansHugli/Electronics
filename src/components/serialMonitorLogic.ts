@@ -100,6 +100,18 @@ export function applyLineEnding(text: string, ending: LineEnding): string {
 }
 
 /**
+ * What Send would put on the wire, or null when there is nothing to send:
+ * an empty line with Newline sends "\n"; empty text with No line ending sends nothing.
+ */
+export function textToSend(text: string, ending: LineEnding): string | null {
+  const out = applyLineEnding(text, ending);
+  return out.length > 0 ? out : null;
+}
+
+/** Shown when the engine refused the text (the controller stopped between render and Send). */
+export const NOT_SENT_MESSAGE = 'Not sent: the ATmega328P is not running.';
+
+/**
  * One line naming the sketch's baud rate when it differs from the monitor's
  * 9600; null otherwise (including before the sketch has set a rate).
  */

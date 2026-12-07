@@ -183,6 +183,8 @@ In Arduino IDE:
 - Analog inputs (`analogRead`, 0–1023 against AVCC)
 - Input pull-up resistors
 - Serial at 9600 baud (output in the Serial Monitor)
+  - **Sending to a sketch:** type a line in the Serial Monitor and press Send (or Enter); the text arrives on the ATmega328P's RX, so the sketch reads it with `Serial.read()`. Choose **No line ending** or **Newline** (the default) to add `\n` after the text. With more than one ATmega328P, **Send to** picks which one receives. Sending is off while the simulation is stopped or the chosen ATmega328P has no program, and the monitor says why.
+  - When the sketch calls `Serial.begin()` with a rate other than 9600, the monitor shows one line naming the sketch's rate and saying the monitor runs at 9600.
 
 ### Driving sequential digital chips at high speeds
 
