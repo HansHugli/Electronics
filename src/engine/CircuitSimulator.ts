@@ -7,6 +7,7 @@ import {
 } from '../data/breadboard';
 import { AVRBridge, AVR_GPIO_PINS } from './avrBridge';
 import { solveDenseInPlace } from './mna';
+import { isCommonAnode, segmentJunctionPins } from './sevenSegPolarity';
 
 /**
  * Circuit simulator: Modified Nodal Analysis with automatic sub-stepping.
@@ -559,13 +560,42 @@ class LedElem extends Elem {
 
 const SEGMENTS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'dp'];
 
+/**
+ * 7-segment display: eight LED junctions sharing the COM node (pins 3 and 8).
+ *
+ * Source: the 5161AS (common cathode) and 5161BS (common anode) datasheets
+ * (Xiamen ELS / XLITX 0.56" single-digit red displays). Both parts share the
+ * same 10-pin pinout with pins 3 and 8 as COM, joined inside the part. The red
+ * segments are rated VF 1.8 V typical, 2.2 V max (some sheets give 2.0 V
+ * typical) at IF 20 mA, with 30 mA max continuous forward current. The model
+ * uses the red LED_FORWARD_VOLTAGE value (2.0 V at LED_MODEL.iRef = 20 mA,
+ * inside that range) and LED_MODEL.maxSafeCurrent = 30 mA, the same as for
+ * the single LED part.
+ *
+ * The only difference between the two kinds is which end of each junction is
+ * COM (see segmentJunctionPins in sevenSegPolarity.ts): common cathode has
+ * the segment pin as anode and COM as cathode; common anode has COM as anode
+ * and the segment pin as cathode. Every segment uses the same LedJunction, so
+ * forward voltage and current behave identically. avgI is always the forward
+ * current anode→cathode, so the readout below is right for both kinds.
+ */
 class SevenSegElem extends Elem {
   segs: LedJunction[];
   constructor(comp: PlacedComponent, sim: CircuitSimulator, segNodes: number[], com: number) {
     super(comp, sim);
     const vf = ledVf(comp.properties);
-    const lins = sim.persistFor<LedLin[]>(comp, 'seg7', () => SEGMENTS.map(() => ({ vd: 0, v0: 0, i0: 0, gEff: 1e-12 })));
-    this.segs = SEGMENTS.map((_, i) => new LedJunction(segNodes[i], com, vf, lins[i]));
+    const anode = isCommonAnode(comp);
+    // Separate persisted state per kind, so switching the kind mid-run never
+    // reuses a linearisation from the reversed junction. 'seg7' (cathode) is
+    // the key used before the property existed.
+    const lins = sim.persistFor<LedLin[]>(comp, anode ? 'seg7ca' : 'seg7', () => SEGMENTS.map(() => ({ vd: 0, v0: 0, i0: 0, gEff: 1e-12 })));
+    this.segs = SEGMENTS.map((seg, i) => {
+      const pins = segmentJunctionPins(comp, seg);
+      const comIsAnode = pins?.anode === 'gnd';
+      return comIsAnode
+        ? new LedJunction(com, segNodes[i], vf, lins[i])
+        : new LedJunction(segNodes[i], com, vf, lins[i]);
+    });
   }
   beginTick(): void { for (const s of this.segs) s.reset(); }
   stamp(s: Sys): void { for (const j of this.segs) j.stamp(s); }
