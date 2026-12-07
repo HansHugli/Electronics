@@ -109,6 +109,68 @@ describe('Serial input reaches a running program', () => {
   });
 });
 
+/** Two ATmega328Ps, `a` and `b`, each with its own supply, pins and program. */
+function twoMcus(hexA: string, hexB: string): Bench {
+  const b = new Bench();
+  for (const [id, hex] of [['a', hexA], ['b', hexB]] as const) {
+    const pwr = `pwr_${id}`;
+    b.power(pwr);
+    b.add('atmega328', id);
+    b.hi(`${id}.vcc`, pwr).hi(`${id}.avcc`, pwr);
+    b.lo(`${id}.gnd`, pwr).lo(`${id}.agnd`, pwr);
+    b.hi(`${id}.pc6`, pwr);
+    b.sim.loadAVRProgram(id, hex);
+  }
+  return b;
+}
+const outOf = (b: Bench, id: string) => String(b.s(id).serialOutput ?? '');
+
+describe('Serial input goes only to the chosen ATmega328P', () => {
+  it('text sent to one controller arrives there and nowhere else', () => {
+    const b = twoMcus(echoHex({ u2x: true, ubrr: 207 }), echoHex({ u2x: true, ubrr: 207 }));
+    b.tick(2);
+    expect(b.sim.sendSerial('a', 'Hello\n')).toBe(true);
+    b.tick(3);
+    expect(outOf(b, 'a')).toBe('Hello\n');
+    expect(outOf(b, 'b')).toBe('');
+
+    expect(b.sim.sendSerial('b', 'Second board, longer text 123\n')).toBe(true);
+    b.tick(4);
+    expect(outOf(b, 'b')).toBe('Second board, longer text 123\n');
+    expect(outOf(b, 'a')).toBe('Hello\n');
+  });
+
+  it('each controller reports its own baud rate', () => {
+    const b = twoMcus(echoHex({ u2x: true, ubrr: 207 }), echoHex({ u2x: true, ubrr: 16 }));
+    b.tick(1);
+    expect(b.sim.serialBaud('a')).toBe(9600);
+    expect(b.sim.serialBaud('b')).toBe(115200);
+    expect(b.sim.serialBaud('nope')).toBeNull();
+  });
+
+  it('a sketch without Serial reports no baud rate by id', () => {
+    const b = mcu(fixture('blink1s.hex'));
+    b.tick(1);
+    expect(b.sim.serialBaud('m')).toBeNull();
+  });
+
+  it('a chip held in reset reports no baud rate by id', () => {
+    const b = mcu(fixture('serialrate.hex'), { reset: 'lo' });
+    b.tick(1);
+    expect(b.sim.serialBaud('m')).toBeNull();
+  });
+
+  it('sending to an unknown id returns false and does not throw', () => {
+    const b = twoMcus(echoHex({ u2x: true, ubrr: 207 }), echoHex({ u2x: true, ubrr: 207 }));
+    b.tick(1);
+    expect(() => b.sim.sendSerial('nope', 'x')).not.toThrow();
+    expect(b.sim.sendSerial('nope', 'x')).toBe(false);
+    b.tick(1);
+    expect(outOf(b, 'a')).toBe('');
+    expect(outOf(b, 'b')).toBe('');
+  });
+});
+
 describe('Sketch baud rate from the USART registers', () => {
   it('serialrate.hex (Serial.begin(9600), Arduino core) reports 9600', () => {
     const b = mcu(fixture('serialrate.hex'));

@@ -23,6 +23,31 @@ export function receivers(components: PlacedComponent[]): Receiver[] {
     .map((c) => ({ id: c.id, label: c.id }));
 }
 
+export interface ControllerInfo {
+  id: string;
+  label: string;
+  running: boolean;
+  programLoaded: boolean;
+  baud: number | null;
+}
+
+/** Each ATmega328P on the board with its run state and sketch baud rate, in board order. */
+export function controllers(components: PlacedComponent[]): ControllerInfo[] {
+  return components
+    .filter((c) => c.type === ATMEGA_TYPE)
+    .map((c) => {
+      const s = c.state ?? {};
+      const baud = typeof s.serialBaud === 'number' && Number.isFinite(s.serialBaud) ? s.serialBaud : null;
+      return {
+        id: c.id,
+        label: c.id,
+        running: s.running === 1,
+        programLoaded: s.programLoaded === 1,
+        baud,
+      };
+    });
+}
+
 /**
  * Keep the current choice while it is still on the board; otherwise choose
  * the first ATmega328P. Null when there is none.

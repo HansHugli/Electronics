@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { PlacedComponent } from '../../src/types';
 import {
-  MONITOR_BAUD, receivers, chooseReceiver, hasProgram, sendStatus,
+  MONITOR_BAUD, receivers, controllers, chooseReceiver, hasProgram, sendStatus,
   REASON_NO_ATMEGA, REASON_NOT_RUNNING, reasonNoProgram,
   LINE_ENDINGS, applyLineEnding, baudLine,
 } from '../../src/components/serialMonitorLogic';
@@ -27,6 +27,30 @@ describe('receivers', () => {
       mcu('u1'),
     ]);
     expect(list).toEqual([{ id: 'u2', label: 'u2' }, { id: 'u1', label: 'u1' }]);
+  });
+});
+
+describe('controllers', () => {
+  it('is empty for a board with no ATmega328P', () => {
+    expect(controllers([])).toEqual([]);
+    expect(controllers([part('r1', 'resistor')])).toEqual([]);
+  });
+  it('reports run state and baud per controller, in board order', () => {
+    const list = controllers([
+      mcu('u1', {}, { running: 1, programLoaded: 1, serialBaud: 115200 }),
+      part('led1', 'led'),
+      mcu('u2', {}, { running: 0, programLoaded: 1 }),
+    ]);
+    expect(list).toEqual([
+      { id: 'u1', label: 'u1', running: true, programLoaded: true, baud: 115200 },
+      { id: 'u2', label: 'u2', running: false, programLoaded: true, baud: null },
+    ]);
+  });
+  it('handles a controller with no state yet', () => {
+    const c = { id: 'u9', type: 'atmega328', position: { x: 0, y: 0 }, rotation: 0, properties: {} } as unknown as PlacedComponent;
+    expect(controllers([c])).toEqual([
+      { id: 'u9', label: 'u9', running: false, programLoaded: false, baud: null },
+    ]);
   });
 });
 

@@ -1,11 +1,16 @@
 import { useRef, useEffect } from 'react';
 import { PlacedComponent } from '../types';
+import type { ControllerInfo } from './serialMonitorLogic';
 
 interface SerialMonitorProps {
   components: PlacedComponent[];
   visible: boolean;
   onToggle: () => void;
   simRunning: boolean;
+  /** Each ATmega328P with its run state and sketch baud rate (used by the send UI). */
+  controllers: ControllerInfo[];
+  /** Send text to the RX of the ATmega328P with this id; false when it can't receive. */
+  onSend: (componentId: string, text: string) => boolean;
 }
 
 export default function SerialMonitor({ components, visible, onToggle, simRunning }: SerialMonitorProps) {
