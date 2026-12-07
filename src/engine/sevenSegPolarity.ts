@@ -44,6 +44,46 @@ export function isSevenSegSegment(id: string): id is SevenSegSegment {
   return (SEVEN_SEG_SEGMENTS as readonly string[]).includes(id);
 }
 
+export function isSevenSegComPin(pinId: string): boolean {
+  return (SEVEN_SEG_COM_PINS as readonly string[]).includes(pinId);
+}
+
+/** Short marking for the body and PCB silkscreen: 'CC' or 'CA'. */
+export function sevenSegKindMark(comp: HasProperties): 'CC' | 'CA' {
+  return isCommonAnode(comp) ? 'CA' : 'CC';
+}
+
+/** Plain-words name of the kind, e.g. for the BOM. */
+export function sevenSegKindName(comp: HasProperties): string {
+  return isCommonAnode(comp) ? 'common anode' : 'common cathode';
+}
+
+/**
+ * Label for a COM pin, saying which rail it goes to: 'COM−' (to ground) on a
+ * common-cathode display, 'COM+' (to the supply) on a common-anode one.
+ */
+export function sevenSegComLabel(comp: HasProperties): string {
+  return isCommonAnode(comp) ? 'COM+' : 'COM−';
+}
+
+/** Label for any display pin: the kind-aware COM label, or the given default. */
+export function sevenSegPinLabel(comp: HasProperties, pinId: string, defaultLabel: string): string {
+  return isSevenSegComPin(pinId) ? sevenSegComLabel(comp) : defaultLabel;
+}
+
+/**
+ * Pin type for drawing: the COM pins are 'ground' on a common-cathode display
+ * and 'power' on a common-anode one. Other pins keep the given default type.
+ */
+export function sevenSegPinType<T extends string>(
+  comp: HasProperties,
+  pinId: string,
+  defaultType: T,
+): T | 'ground' | 'power' {
+  if (!isSevenSegComPin(pinId)) return defaultType;
+  return isCommonAnode(comp) ? 'power' : 'ground';
+}
+
 /**
  * For one segment, the pin ids of its LED junction's anode and cathode.
  * The COM side is always reported as 'gnd', the node the engine uses for COM.

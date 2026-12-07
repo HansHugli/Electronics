@@ -9,6 +9,12 @@ import {
   SEVEN_SEG_SEGMENTS,
   SEVEN_SEG_COM_PINS,
   SEVEN_SEG_COMMON_PROP,
+  sevenSegKindMark,
+  sevenSegKindName,
+  sevenSegComLabel,
+  sevenSegPinLabel,
+  sevenSegPinType,
+  isSevenSegComPin,
 } from '../../src/engine/sevenSegPolarity';
 import { COMPONENT_DEFINITIONS } from '../../src/data/components';
 
@@ -99,5 +105,46 @@ describe('display7seg definition', () => {
     const ids = def.pins.map((p) => p.id);
     for (const s of SEVEN_SEG_SEGMENTS) expect(ids).toContain(s);
     for (const c of SEVEN_SEG_COM_PINS) expect(ids).toContain(c);
+  });
+});
+
+describe('readout and drawing helpers', () => {
+  const kinds: [string, any, 'CC' | 'CA'][] = [
+    ['missing', { properties: { color: 'red' } }, 'CC'],
+    ['null component', null, 'CC'],
+    ['cathode', { properties: { common: 'cathode' } }, 'CC'],
+    ['anode', { properties: { common: 'anode' } }, 'CA'],
+    ['ANODE', { properties: { common: 'ANODE' } }, 'CA'],
+  ];
+
+  it.each(kinds)('%s: kind mark', (_n, comp, mark) => {
+    expect(sevenSegKindMark(comp)).toBe(mark);
+    expect(sevenSegKindName(comp)).toBe(mark === 'CA' ? 'common anode' : 'common cathode');
+  });
+
+  it.each(kinds)('%s: COM label says which rail', (_n, comp, mark) => {
+    const want = mark === 'CA' ? 'COM+' : 'COM−';
+    expect(sevenSegComLabel(comp)).toBe(want);
+    expect(sevenSegPinLabel(comp, 'gnd', 'COM')).toBe(want);
+    expect(sevenSegPinLabel(comp, 'vcc', 'COM')).toBe(want);
+  });
+
+  it.each(kinds)('%s: segment pins keep their labels and types', (_n, comp) => {
+    for (const s of SEVEN_SEG_SEGMENTS) {
+      expect(sevenSegPinLabel(comp, s, s.toUpperCase())).toBe(s.toUpperCase());
+      expect(sevenSegPinType(comp, s, 'input')).toBe('input');
+    }
+  });
+
+  it.each(kinds)('%s: COM pin type is ground for CC, power for CA', (_n, comp, mark) => {
+    const want = mark === 'CA' ? 'power' : 'ground';
+    expect(sevenSegPinType(comp, 'gnd', 'ground')).toBe(want);
+    expect(sevenSegPinType(comp, 'vcc', 'ground')).toBe(want);
+  });
+
+  it('knows the COM pins', () => {
+    expect(isSevenSegComPin('gnd')).toBe(true);
+    expect(isSevenSegComPin('vcc')).toBe(true);
+    expect(isSevenSegComPin('a')).toBe(false);
   });
 });

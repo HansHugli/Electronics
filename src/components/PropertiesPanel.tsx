@@ -6,6 +6,7 @@ import { formatValue } from '../utils/format';
 import { getPinPosition } from './Breadboard';
 import { getWarning } from './partVisuals';
 import { parseValueInput, formatValueInput, unitInfo } from './valueInput';
+import { sevenSegCommon, SevenSegCommon } from '../engine/sevenSegPolarity';
 
 const WIRE_COLOR_OPTIONS = [
   { color: '#ef4444', label: 'Red' },
@@ -365,6 +366,34 @@ export default function PropertiesPanel({ component, onPropertyChange, onPropert
                       onClick={() => onPropertyChange(component.id, key, opt)}
                     >
                       {opt === 'voltage' ? 'Volts (V)' : 'Amps (A)'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          }
+
+          // 7-segment display: common cathode or common anode
+          if (key === 'common' && component.type === 'display7seg') {
+            const kind = sevenSegCommon(component);
+            const options: { value: SevenSegCommon; label: string; hint: string }[] = [
+              { value: 'cathode', label: 'Common cathode (CC)', hint: 'COM goes to −; a segment lights when its pin is driven high' },
+              { value: 'anode', label: 'Common anode (CA)', hint: 'COM goes to +; a segment lights when its pin is pulled low' },
+            ];
+            return (
+              <div key={key} className="property-row-col">
+                <label>{prop.label}</label>
+                <div className="prop-toggle-group">
+                  {options.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      className={`prop-toggle-btn ${kind === opt.value ? 'active' : ''}`}
+                      aria-pressed={kind === opt.value}
+                      title={opt.hint}
+                      onClick={() => { if (kind !== opt.value) onPropertyChange(component.id, key, opt.value); }}
+                    >
+                      {opt.label}
                     </button>
                   ))}
                 </div>
