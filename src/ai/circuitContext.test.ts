@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ComponentDefinition, PlacedComponent, Wire } from '../types';
-import { gridOf, positionForGrid, renderCircuitContext, renderComponentCatalog } from './circuitContext';
+import { componentKindFields, gridOf, positionForGrid, propertyChangeMessage, renderCircuitContext, renderComponentCatalog } from './circuitContext';
 
 const grid = { GRID_W: 24, GRID_H: 17, BOARD_X_OFFSET: 96 };
 const timer: ComponentDefinition = {
@@ -41,6 +41,46 @@ describe('renderCircuitContext (U5)', () => {
     const tiny = renderCircuitContext(comps(300), wires(900), null, defs, grid, 2000);
     expect(tiny.length).toBeLessThanOrEqual(2000);
     expect(JSON.parse(tiny).componentsByType.timer).toBe(300);
+  });
+});
+
+describe('7-segment display kind in the context (W1-M5)', () => {
+  const display: ComponentDefinition = {
+    type: 'display7seg', label: '7-Seg', category: 'output', width: 1, height: 2, color: '#222',
+    pins: [{ id: 'a', label: 'a', side: 'left', offset: 0.5, type: 'input' }],
+    properties: { common: { label: 'Common', default: 'cathode' } },
+  };
+  const d = { timer, display7seg: display };
+  const place = (id: string, properties: Record<string, number | string>): PlacedComponent => ({
+    id, type: 'display7seg', position: positionForGrid(display, 3, 5, grid), rotation: 0, properties, state: {},
+  });
+
+  it('states common anode, common cathode, and cathode when the property is missing', () => {
+    const s = renderCircuitContext([place('d1', { common: 'anode' }), place('d2', { common: 'cathode' }), place('d3', {})], [], null, d, grid);
+    const j = JSON.parse(s);
+    expect(j.components[0].common).toBe('anode');
+    expect(j.components[1].common).toBe('cathode');
+    expect(j.components[2]).toEqual({ id: 'd3', type: 'display7seg', col: 3, row: 5, common: 'cathode' });
+    expect(s).toContain('"common":"anode"');
+  });
+
+  it('keeps the kind in the medium summary', () => {
+    const many = Array.from({ length: 30 }, (_, i) => place(`d${i}`, { common: 'anode' }));
+    const w: Wire[] = Array.from({ length: 200 }, (_, i) => ({ id: `wire_${i}`, from: { componentId: 'd0', pinId: 'a' }, to: { componentId: 'board', pinId: `3,${i % 50}` }, waypoints: [], color: '#fff' }));
+    const j = JSON.parse(renderCircuitContext(many, w, null, d, grid, 4000));
+    expect(j.note).toMatch(/Summary/);
+    expect(j.components[0].common).toBe('anode');
+  });
+
+  it('componentKindFields gives nothing for other types', () => {
+    expect(componentKindFields({ type: 'timer', properties: { common: 'anode' } })).toEqual({});
+    expect(componentKindFields({ type: 'display7seg', properties: {} })).toEqual({ common: 'cathode' });
+  });
+
+  it('propertyChangeMessage names the new kind and how to wire COM', () => {
+    expect(propertyChangeMessage({ id: 'd1', type: 'display7seg', properties: { common: 'anode' } }, { common: 'anode' })).toMatch(/common-anode.*COM to \+/);
+    expect(propertyChangeMessage({ id: 'd1', type: 'display7seg', properties: { common: 'cathode' } }, { common: 'cathode' })).toMatch(/common-cathode.*COM to −/);
+    expect(propertyChangeMessage({ id: 'r1', type: 'resistor', properties: { resistance: 470 } }, { resistance: 470 })).toBe('Set resistance=470 on resistor (r1).');
   });
 });
 

@@ -1,4 +1,5 @@
 import type { ComponentDefinition, PlacedComponent, Wire } from '../types';
+import { sevenSegCommon } from '../engine/sevenSegPolarity';
 
 /**
  * What the assistant sees of the circuit and the catalog. Pure functions:
@@ -43,6 +44,29 @@ export function gridOf(comp: PlacedComponent, def: ComponentDefinition | undefin
   };
 }
 
+/**
+ * Fields that state a component's kind even when its property is missing
+ * (a display saved before the property existed is common cathode).
+ */
+export function componentKindFields(c: Pick<PlacedComponent, 'type' | 'properties'>): Record<string, string> {
+  if (c.type === 'display7seg') return { common: sevenSegCommon(c) };
+  return {};
+}
+
+/** Result sentence for set_component_properties, naming the display kind when it changed. */
+export function propertyChangeMessage(
+  c: Pick<PlacedComponent, 'id' | 'type' | 'properties'>,
+  changed: Record<string, number | string>,
+): string {
+  if (c.type === 'display7seg' && 'common' in changed) {
+    return sevenSegCommon(c) === 'anode'
+      ? `${c.id} is now a common-anode display: wire COM to + and pull each segment to − through a resistor.`
+      : `${c.id} is now a common-cathode display: wire COM to − and drive each segment + through a resistor.`;
+  }
+  const list = Object.entries(changed).map(([k, v]) => `${k}=${v}`).join(', ');
+  return `Set ${list} on ${c.type} (${c.id}).`;
+}
+
 export const MAX_CIRCUIT_CONTEXT_CHARS = 12_000;
 
 /**
@@ -64,6 +88,7 @@ export function renderCircuitContext(
     const entry: Record<string, unknown> = { id: c.id, type: c.type, col, row };
     if (c.rotation) entry.rotation = c.rotation;
     if (c.properties && Object.keys(c.properties).length) entry.properties = c.properties;
+    Object.assign(entry, componentKindFields(c));
     return entry;
   });
   const full = JSON.stringify({

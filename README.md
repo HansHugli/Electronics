@@ -14,7 +14,7 @@ npm run electron:dev
 ## Features
 
 - Realistic dual-breadboard with internal wiring (full-length power rails, 5-pin strips, center gap)
-- 15+ component types: resistors, capacitors, LEDs, switches (toggle and momentary pushbutton), ICs, op-amps, 7-segment displays, 5x7 LED matrix, function generator
+- 15+ component types: resistors, capacitors, LEDs, switches (toggle and momentary pushbutton), ICs, op-amps, 7-segment displays (common cathode or common anode), 5x7 LED matrix, function generator
 - Logic gates with 74HC CMOS behaviour: AND (74HC08), OR (74HC32), NAND (74HC00), NOT (74HC04), pinned out like the real chips
 - 555 Timer, CD4026 counter, 74HC595 shift register, 74HC74 D flip-flop, 7805 voltage regulator
 - ATmega328P (Arduino Uno) with real AVR code execution via avr8js

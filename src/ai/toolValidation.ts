@@ -1,4 +1,5 @@
 import type { ComponentDefinition, PlacedComponent, Wire } from '../types';
+import { SEVEN_SEG_COMMON_PROP, parseSevenSegCommon } from '../engine/sevenSegPolarity';
 
 /**
  * Validation for every tool call the AI makes, before anything changes on
@@ -30,6 +31,7 @@ export const LIMITS = {
     add_component: 60,
     add_wire: 200,
     remove_component: 60,
+    set_component_properties: 60,
     remove_wire: 200,
     create_component_type: 5,
     delete_component_type: 5,
@@ -143,6 +145,14 @@ export function validateProperties(
       if (Math.abs(value) > 1e12) return fail(`Property "${key}" is out of range.`);
       if (POSITIVE_KEYS.test(key) && value <= 0) return fail(`Property "${key}" must be greater than zero.`);
       out[key] = value;
+    } else if (def.type === 'display7seg' && key === SEVEN_SEG_COMMON_PROP) {
+      const kind = parseSevenSegCommon(value);
+      if (!kind) {
+        return fail(
+          `Property "${key}" of display7seg must be "cathode" (common cathode, e.g. 5161AS: COM to −) or "anode" (common anode, e.g. 5161BS: COM to +), got ${JSON.stringify(value)}.`,
+        );
+      }
+      out[key] = kind;
     } else {
       if (typeof value !== 'string' && typeof value !== 'number') return fail(`Property "${key}" must be a string.`);
       const s = String(value);
@@ -191,6 +201,28 @@ export function validateAddComponent(
   const props = validateProperties(properties, def);
   if (!props.ok) return props;
   return ok({ type, col: finalCol, row, properties: props.value });
+}
+
+// ---- set_component_properties ---- //
+
+export function validateSetComponentProperties(
+  input: unknown,
+  components: Pick<PlacedComponent, 'id' | 'type'>[],
+  definitions: Record<string, ComponentDefinition>,
+): Result<{ componentId: string; properties: Record<string, number | string> }> {
+  if (!isObject(input)) return fail('set_component_properties needs an object input.');
+  const id = validateId(input, 'componentId');
+  if (!id.ok) return id;
+  const comp = components.find((c) => c.id === id.value);
+  if (!comp) return fail(`Component "${id.value}" is not on the board. Call list_components to see the IDs.`);
+  const def = definitions[comp.type];
+  if (!def) return fail(`Component "${id.value}" has an unknown type "${comp.type}".`);
+  if (!isObject(input.properties) || Object.keys(input.properties).length === 0) {
+    return fail('properties must be a non-empty object of property values, e.g. {"common": "anode"}.');
+  }
+  const props = validateProperties(input.properties, def);
+  if (!props.ok) return props;
+  return ok({ componentId: id.value, properties: props.value });
 }
 
 // ---- add_wire ---- //

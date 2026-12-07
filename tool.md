@@ -2,7 +2,7 @@
 title: "E101 Electronics"
 source: "https://github.com/HansHugli/Electronics"
 summary: "A desktop electronics simulator where you build circuits on a breadboard, run them, and can ask Claude to build or explain them."
-updated: "2026-11-27"
+updated: "2026-12-07"
 ---
 
 # E101 Electronics
@@ -14,7 +14,7 @@ E101 is a desktop app for Windows and macOS for learning electronics. You place 
 ## Features
 
 - **Breadboard**: two boards with full-length power rails, 5-hole strips and a centre gap; hover a hole to see what it is connected to.
-- **Parts**: power supply (DC or AC), function generator, 7805 regulator, resistor, capacitor, potentiometer, switch and pushbutton, LED, 7-segment display, 5x7 LED matrix, multimeter.
+- **Parts**: power supply (DC or AC), function generator, 7805 regulator, resistor, capacitor, potentiometer, switch and pushbutton, LED, 7-segment display (common cathode or common anode), 5x7 LED matrix, multimeter.
 - **Chips**: 555 timer, CD4026 counter, 74HC00, 74HC04, 74HC08, 74HC32 gates, 74HC595 shift register, 74HC74 flip-flop, LM741 op-amp, ATmega328P, all pinned out like the real parts.
 - **Simulation**: an analog circuit solver at real-time pace, speed 0.25x to 10x, with an Accuracy option for finer steps; values with readouts under the parts.
 - **Why isn't it working?**: a list of problems in plain words, such as a reversed LED, an LED with no resistor, a short, a chip with no power or a floating input; click one to select the part.
@@ -26,7 +26,7 @@ E101 is a desktop app for Windows and macOS for learning electronics. You place 
 - **Examples**: Blink, Counter, AVR Blink, 5x7 Matrix and Necklace from the Examples menu.
 - **Export**: a PCB layout preview with routed traces, a KiCad netlist (`.net`) and a parts list (`.csv`).
 - **Custom chips**: JSON files in the `chips` folder add new chip types.
-- **Claude chat**: ask about the circuit, or ask it to build, change or invent parts; one reply is one undo step, a Stop button ends it, and it asks before clearing a full board.
+- **Claude chat**: ask about the circuit, or ask it to build, change or invent parts (it can also change a placed part's values, such as making a 7-segment display common anode); one reply is one undo step, a Stop button ends it, and it asks before clearing a full board.
 - **Model and usage**: choose Auto, Opus 5.5, Sonnet 5.5 (default) or Haiku 5.5; the $ button shows tokens and an estimated cost per request.
 - **API key**: entered in Settings and encrypted by the system, or read from a shared `provider-keys.json` that other apps use too; a changed shared key waits until you click "Use the new key".
 

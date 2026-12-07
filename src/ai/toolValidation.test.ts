@@ -11,6 +11,7 @@ import {
   validateDeleteComponentType,
   validateId,
   validateListComponentTypes,
+  validateSetComponentProperties,
 } from './toolValidation';
 
 const defs: Record<string, ComponentDefinition> = {
@@ -32,6 +33,11 @@ const defs: Record<string, ComponentDefinition> = {
     type: 'power', label: 'Power', category: 'power', width: 2, height: 4, color: '#333',
     pins: [{ id: 'pos', label: '+', side: 'right', offset: 0.2, type: 'power' }],
   },
+  display7seg: {
+    type: 'display7seg', label: '7-Seg', category: 'output', width: 1, height: 2, color: '#222',
+    pins: [{ id: 'a', label: 'a', side: 'left', offset: 0.5, type: 'input' }, { id: 'gnd', label: 'COM', side: 'right', offset: 0.5, type: 'ground' }],
+    properties: { common: { label: 'Common', default: 'cathode' } },
+  },
   my_relay: {
     type: 'my_relay', label: 'Relay', category: 'active', width: 2, height: 2, color: '#333',
     pins: [{ id: 'coil', label: 'C', side: 'left', offset: 0.5, type: 'input' }],
@@ -39,6 +45,74 @@ const defs: Record<string, ComponentDefinition> = {
 };
 const builtins = new Set(['resistor', 'led', 'timer', 'power']);
 const board = [{ id: 'comp_1', type: 'resistor' }, { id: 'comp_2', type: 'led' }];
+
+describe('display7seg common property (W1-M5)', () => {
+  const add = (properties?: unknown) => validateAddComponent({ type: 'display7seg', col: 3, row: 1, properties }, defs);
+
+  it.each([
+    ['anode', 'anode'],
+    ['cathode', 'cathode'],
+    [' Anode ', 'anode'],
+    ['CATHODE', 'cathode'],
+  ])('add_component accepts common=%j as %s', (value, expected) => {
+    const r = add({ common: value });
+    expect(r.ok && r.value.properties).toEqual({ common: expected });
+  });
+
+  it('no common property gives no value, so the default (cathode) applies', () => {
+    const r = add();
+    expect(r.ok && r.value.properties).toEqual({});
+  });
+
+  it.each([['banana'], [5], [''], ['common anode']])('add_component rejects common=%j naming both values', (value) => {
+    const r = add({ common: value });
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error).toMatch(/"cathode"/);
+      expect(r.error).toMatch(/"anode"/);
+      expect(r.error).toMatch(/display7seg/);
+    }
+  });
+
+  it('other types keep accepting free strings', () => {
+    const r = validateAddComponent({ type: 'led', col: 3, row: 1, properties: { color: 'banana' } }, defs);
+    expect(r.ok).toBe(true);
+  });
+
+  const placed = [...board, { id: 'comp_7', type: 'display7seg' }];
+
+  it.each([['anode'], ['cathode']])('set_component_properties accepts common=%s on a placed display', (value) => {
+    const r = validateSetComponentProperties({ componentId: 'comp_7', properties: { common: value } }, placed, defs);
+    expect(r).toEqual({ ok: true, value: { componentId: 'comp_7', properties: { common: value } } });
+  });
+
+  it('set_component_properties also changes other types, e.g. a resistor', () => {
+    const r = validateSetComponentProperties({ componentId: 'comp_1', properties: { resistance: 470 } }, placed, defs);
+    expect(r.ok && r.value.properties).toEqual({ resistance: 470 });
+  });
+
+  it.each([
+    [{ componentId: 'comp_7', properties: { common: 'banana' } }, /must be "cathode".*"anode"/],
+    [{ componentId: 'comp_99', properties: { common: 'anode' } }, /not on the board/],
+    [{ componentId: 'comp_7', properties: { colour: 'red' } }, /no property "colour"/],
+    [{ componentId: 'comp_1', properties: { common: 'anode' } }, /no property "common"/],
+    [{ componentId: 'comp_7', properties: {} }, /non-empty/],
+    [{ componentId: 'comp_7' }, /non-empty/],
+    [{ properties: { common: 'anode' } }, /componentId/],
+    [null, /object input/],
+  ])('set_component_properties rejects %j', (input, re) => {
+    const r = validateSetComponentProperties(input, placed, defs);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toMatch(re);
+  });
+
+  it('set_component_properties has a per-request cap', () => {
+    expect(LIMITS.perRequest.set_component_properties).toBe(60);
+    const budget = new RequestBudget();
+    for (let i = 0; i < 60; i++) expect(budget.take('set_component_properties')).toBeNull();
+    expect(budget.take('set_component_properties')).toMatch(/Limit reached/);
+  });
+});
 
 describe('add_component', () => {
   it('accepts a valid placement and fills nothing it should not', () => {

@@ -17,6 +17,20 @@ export type SevenSegCommon = 'cathode' | 'anode';
 /** Name of the property that chooses the kind. */
 export const SEVEN_SEG_COMMON_PROP = 'common';
 
+/** The values the `common` property may take. */
+export const SEVEN_SEG_COMMON_VALUES = ['cathode', 'anode'] as const;
+
+/**
+ * Strict parse of a requested kind (for tool input): 'cathode' or 'anode',
+ * trimmed and in any case. Anything else, including non-strings and an empty
+ * string, gives null. Loading saved circuits uses the lenient sevenSegCommon.
+ */
+export function parseSevenSegCommon(value: unknown): SevenSegCommon | null {
+  if (typeof value !== 'string') return null;
+  const v = value.trim().toLowerCase();
+  return (SEVEN_SEG_COMMON_VALUES as readonly string[]).includes(v) ? (v as SevenSegCommon) : null;
+}
+
 /** Segment pin ids, in a..g, dp order. */
 export const SEVEN_SEG_SEGMENTS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'dp'] as const;
 export type SevenSegSegment = (typeof SEVEN_SEG_SEGMENTS)[number];

@@ -243,6 +243,7 @@ The app includes a built-in AI assistant powered by Claude that can understand, 
 - **Build circuits** — "build me a 555 blink circuit" or "create a Geiger counter" — Claude places components and wires them directly on the board
 - **Create new components** — if a component doesn't exist in the catalog (e.g. a Geiger-Muller tube, a relay, a sensor), Claude invents it with the correct pins and places it on the board. AI-created components persist across app restarts and appear in the sidebar like any other component.
 - **Modify circuits** — "add a second 7-segment display" or "remove the capacitor"
+- **Change a placed part's values** — "make that resistor 470 Ω", or "make the display common anode": Claude places a 7-segment display as common cathode (COM to −) or common anode (COM to +), can switch a placed one, and always sees which kind each display on the board is
 - **Delete component types** — Claude can remove custom component types (never the built-in ones)
 - **Undo** — everything Claude changes in one reply is a single undo step. Claude asks before clearing a board that has parts on it.
 - **Stop** — the Stop button ends a reply at once

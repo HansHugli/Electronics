@@ -42,8 +42,9 @@ import {
   validateDeleteComponentType,
   validateId,
   validateListComponentTypes,
+  validateSetComponentProperties,
 } from './ai/toolValidation';
-import { describeComponentType, gridOf, positionForGrid } from './ai/circuitContext';
+import { componentKindFields, describeComponentType, gridOf, positionForGrid, propertyChangeMessage } from './ai/circuitContext';
 import { BUILTIN_TYPE_IDS } from './ai/builtinTypes';
 
 let nextId = 1;
@@ -905,12 +906,30 @@ function App({ skipRestore = false }: { skipRestore?: boolean }) {
             return { success: true, message: `Cleared ${removed} components and their wires. The user can undo this with Ctrl+Z.` };
           }
 
+          case 'set_component_properties': {
+            const v = validateSetComponentProperties(input, componentsRef.current, COMPONENT_DEFINITIONS);
+            if (!v.ok) return { success: false, message: v.error };
+            const { componentId, properties } = v.value;
+            const comp = componentsRef.current.find((c) => c.id === componentId)!;
+            const updated: PlacedComponent = { ...comp, properties: { ...comp.properties, ...properties } };
+            willChange();
+            const next = componentsRef.current.map((c) => (c.id === componentId ? updated : c));
+            setComponents(next);
+            componentsRef.current = next;
+            return {
+              success: true,
+              message: propertyChangeMessage(updated, properties),
+              data: { componentId, properties: updated.properties, ...componentKindFields(updated) },
+            };
+          }
+
           case 'list_components': {
             const list = componentsRef.current.map((c) => ({
               id: c.id,
               type: c.type,
               ...gridOf(c, COMPONENT_DEFINITIONS[c.type], grid),
               properties: c.properties,
+              ...componentKindFields(c),
             }));
             const wireList = wiresRef.current.map((w) => ({
               id: w.id,
