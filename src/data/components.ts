@@ -196,7 +196,7 @@ export const COMPONENT_DEFINITIONS: Record<string, ComponentDefinition> = {
   display7seg: {
     type: 'display7seg',
     label: '7-Segment Display',
-    description: 'Shows digits 0-9. Each segment is an LED (common cathode): it needs current, so drive it from a chip or through a resistor.',
+    description: 'Shows digits 0-9. Each segment is an LED: on a common-cathode display COM goes to − and segments are driven +; on a common-anode one COM goes to + and segments are pulled −. Drive each segment through a resistor or a driver chip.',
     icon: '8.',
     chipLabel: '7-Seg',
     category: 'active',

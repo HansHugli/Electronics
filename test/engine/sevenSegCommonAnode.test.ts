@@ -9,8 +9,10 @@
  */
 import { describe, it, expect } from 'vitest';
 import { Circuit } from '../helpers/circuit';
-import { ledVoltageAt, LED_MODEL } from '../../src/engine/CircuitSimulator';
+import { ledVoltageAt, LED_MODEL, CircuitSimulator } from '../../src/engine/CircuitSimulator';
 import { LED_FORWARD_VOLTAGE } from '../../src/data/components';
+import { createCounterDemoCircuit } from '../../src/engine/simulation';
+import type { ComponentWarning } from '../../src/types';
 
 const VCC = 5;
 const R = 220;
@@ -116,7 +118,7 @@ describe('7-segment display: both kinds behave as the same LED', () => {
     expect(a.brightness).toBe(b.brightness);
   });
 
-  it('switching the kind mid-run follows the new wiring rule at once', () => {
+  it('switching the kind mid-run follows the new wiring rule at once (and reports it)', () => {
     const c = build('cathode');
     c.run(3);
     expect(c.s('d', 'seg_b')).toBe(1);
@@ -124,5 +126,89 @@ describe('7-segment display: both kinds behave as the same LED', () => {
     c.run(3);
     // Still wired as common cathode, so as common anode nothing lights.
     for (const s of SEGS) expect(c.s('d', `seg_${s}`)).toBe(0);
+    expect(warningOf(c)?.code).toBe('led_reversed');
+  });
+});
+
+function warningOf(c: Circuit): ComponentWarning | undefined {
+  return (c.last.get('d') as { warning?: ComponentWarning } | undefined)?.warning;
+}
+
+/** Segment b through R to the rail that lights it; COM left unwired. */
+function buildNoCom(kind: Kind): Circuit {
+  const c = new Circuit();
+  c.add('power', 'v1', { voltage: VCC });
+  c.add('display7seg', 'd', { color: 'red', common: kind });
+  c.add('resistor', 'r1', { resistance: R });
+  c.wire('d:b', 'r1:a');
+  c.wire('r1:b', kind === 'anode' ? 'v1:neg' : 'v1:pos');
+  return c;
+}
+
+/** Segment b straight to the lighting rail, COM to the other: far too much current. */
+function buildNoResistor(kind: Kind): Circuit {
+  const c = new Circuit();
+  c.add('power', 'v1', { voltage: VCC });
+  c.add('display7seg', 'd', { color: 'red', common: kind });
+  c.wire('d:gnd', kind === 'anode' ? 'v1:pos' : 'v1:neg');
+  c.wire('d:b', kind === 'anode' ? 'v1:neg' : 'v1:pos');
+  return c;
+}
+
+describe('7-segment display warnings on the real simulator', () => {
+  it.each<Kind>(['anode', 'cathode'])('common %s wired correctly shows no warning', (kind) => {
+    const c = build(kind);
+    c.run(5);
+    expect(warningOf(c)).toBeUndefined();
+  });
+
+  it('a common-anode display wired like a common-cathode one is reported, naming common anode', () => {
+    const c = build('anode', { wiredAs: 'cathode' });
+    c.run(5);
+    const w = warningOf(c);
+    expect(w?.code).toBe('led_reversed');
+    expect(w?.message).toContain('common-anode');
+    expect(w?.message).toContain('Move COM to +');
+  });
+
+  it('a common-cathode display wired like a common-anode one is reported, naming common cathode', () => {
+    const c = build('cathode', { wiredAs: 'anode' });
+    c.run(5);
+    const w = warningOf(c);
+    expect(w?.code).toBe('led_reversed');
+    expect(w?.message).toContain('common-cathode');
+    expect(w?.message).toContain('Move COM to −');
+  });
+
+  it.each<[Kind, string]>([['anode', '+'], ['cathode', '−']])('common %s with COM unwired says COM goes to %s', (kind, sign) => {
+    const c = buildNoCom(kind);
+    c.run(5);
+    const w = warningOf(c);
+    expect(w?.code).toBe('no_ground');
+    expect(w?.message).toContain(`goes to ${sign}`);
+    expect(w?.message).toContain(kind === 'anode' ? 'common-anode' : 'common-cathode');
+  });
+
+  it.each<Kind>(['anode', 'cathode'])('common %s with a segment straight across 5 V reports overcurrent', (kind) => {
+    const c = buildNoResistor(kind);
+    c.run(5);
+    const w = warningOf(c);
+    expect(w?.code).toBe('led_overcurrent');
+    expect(w?.message).toMatch(/^Segment b is drawing \d+ mA/);
+    if (kind === 'anode') expect(w?.message).not.toContain('CD4026');
+    else expect(w?.message).toContain('CD4026');
+  });
+
+  it('the counter demo (common cathode, COM to −) shows no display warning', () => {
+    const d = createCounterDemoCircuit();
+    const sim = new CircuitSimulator();
+    let comps = d.components;
+    let t = 0;
+    for (let k = 0; k < 30; k++) {
+      t += 100;
+      const states = sim.tick(comps, d.wires, t, 0.1);
+      comps = comps.map((c) => { const s = states.get(c.id); return s ? { ...c, state: s } : c; });
+      expect(states.get('display1')?.warning).toBeUndefined();
+    }
   });
 });
