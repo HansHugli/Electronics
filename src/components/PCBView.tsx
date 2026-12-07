@@ -3,6 +3,7 @@ import Modal from './Modal';
 import { PlacedComponent, Wire } from '../types';
 import { COMPONENT_DEFINITIONS } from '../data/components';
 import { formatValue } from '../utils/format';
+import { sevenSegKindMark, sevenSegPinLabel } from '../engine/sevenSegPolarity';
 import {
   GRID_W, GRID_H, BOARD_X_OFFSET,
   buildPinGroups, buildPinLookup,
@@ -69,6 +70,7 @@ function getValueLabel(comp: PlacedComponent): string {
     case 'resistor': return formatValue(Number(comp.properties.resistance ?? 220), 'Ω');
     case 'capacitor': return formatValue(Number(comp.properties.capacitance ?? 100), 'F', -6);
     case 'led': return String(comp.properties.color ?? 'red').toUpperCase();
+    case 'display7seg': return `7-Seg ${sevenSegKindMark(comp)}`;
     default: return def.chipLabel ?? def.label ?? '';
   }
 }
@@ -581,7 +583,7 @@ export default function PCBView({ components, wires, onClose }: PCBViewProps) {
                             opacity={0.7}
                             pointerEvents="none"
                           >
-                            {pin.label}
+                            {item.comp.type === 'display7seg' ? sevenSegPinLabel(item.comp, pin.id, pin.label) : pin.label}
                           </text>
                         )}
                       </g>

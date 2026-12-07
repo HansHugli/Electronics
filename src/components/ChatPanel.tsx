@@ -247,7 +247,7 @@ export default function ChatPanel({
         if (toolNames.includes('clear_circuit')) setProcessingStatus('Clearing circuit...');
         else if (toolNames.includes('create_component_type')) setProcessingStatus('Creating new component...');
         else if (toolNames.some((n) => n === 'add_component' || n === 'add_wire')) setProcessingStatus('Building circuit...');
-        else if (toolNames.some((n) => n === 'remove_component' || n === 'remove_wire')) setProcessingStatus('Modifying circuit...');
+        else if (toolNames.some((n) => n === 'remove_component' || n === 'remove_wire' || n === 'set_component_properties'))setProcessingStatus('Modifying circuit...');
         else setProcessingStatus('Working...');
 
         let results: { id: string; result: ToolCallResult }[];

@@ -3,6 +3,7 @@ import { PlacedComponent, Wire, Point } from '../types';
 import { COMPONENT_DEFINITIONS } from '../data/components';
 import { formatValue, formatVoltage, formatCurrent } from '../utils/format';
 import { shortcutsBlocked } from './modalStack';
+import { sevenSegKindMark, sevenSegPinLabel, sevenSegPinType } from '../engine/sevenSegPolarity';
 import { resistorBands, getWarning, ledBrightness as ledBrightnessOf } from './partVisuals';
 import {
   GRID_W, GRID_H, TOTAL_ROWS, BOARD_TOTAL_COLS,
@@ -1533,15 +1534,27 @@ export default function Breadboard({
               );
             })() : comp.type === 'display7seg' ? (() => {
               // 7-segment DIP display
+              // Lit/unlit comes from the engine's seg_* state, which already
+              // follows the kind (common cathode or common anode).
               const onColor = '#ef4444';
               const offColor = '#2a1a1a';
-              const segA = comp.state?.seg_a ? onColor : offColor;
-              const segB = comp.state?.seg_b ? onColor : offColor;
-              const segC = comp.state?.seg_c ? onColor : offColor;
-              const segD = comp.state?.seg_d ? onColor : offColor;
-              const segE = comp.state?.seg_e ? onColor : offColor;
-              const segF = comp.state?.seg_f ? onColor : offColor;
-              const segG = comp.state?.seg_g ? onColor : offColor;
+              const segLit = (s: string) => !!comp.state?.[`seg_${s}`];
+              // Brightness sets opacity, with a floor so a dim lit segment
+              // still reads as lit.
+              const segOpacity = (s: string) => {
+                if (!segLit(s)) return 1;
+                const b = Number(comp.state?.[`bright_${s}`]);
+                return Number.isFinite(b) ? 0.55 + 0.45 * Math.max(0, Math.min(1, b)) : 1;
+              };
+              const segFill = (s: string) => (segLit(s) ? onColor : offColor);
+              const segA = segFill('a');
+              const segB = segFill('b');
+              const segC = segFill('c');
+              const segD = segFill('d');
+              const segE = segFill('e');
+              const segF = segFill('f');
+              const segG = segFill('g');
+              const kindMark = sevenSegKindMark(comp);
               // Display window in the upper 60% of the chip
               const dh = h * 0.55;
               const pad = 4;
@@ -1552,13 +1565,24 @@ export default function Breadboard({
               const t = 1.5;
               const ox = windowX + 2;
               const oy = pad + 2;
+              // Pin labels follow the generic pin-label rule: placed at each
+              // pin's own offset, anchored by side, sized by the part's
+              // smaller grid dimension, always inside the body.
+              const gridUnits = Math.min(def.width, def.height);
+              const pinLabelSize = gridUnits <= 1 ? 3.5 : 4;
               const pinLabelInset = CHIP_PIN_LABEL_INSET;
               const pinLabelStyle = {
                 fill: CHIP_PIN_LABEL_COLOR,
-                fontSize: 3.5,
+                fontSize: pinLabelSize,
                 fontFamily: CHIP_PIN_LABEL_FONT_FAMILY,
+                // A dark halo keeps labels readable over the display window.
+                stroke: '#0a0a0a',
+                strokeWidth: 1.2,
+                paintOrder: 'stroke' as const,
                 pointerEvents: 'none' as const,
               };
+              const pin1 = def.pins.find((p) => p.number === 1);
+              const dpLit = segLit('dp');
 
               return (
                 <>
@@ -1566,37 +1590,71 @@ export default function Breadboard({
                   {/* Display window */}
                   <rect x={windowX} y={2} width={windowWidth} height={dh} fill="#0a0a0a" rx={1} />
                   {/* a: top horizontal */}
-                  <rect x={ox} y={oy} width={sw} height={t} fill={segA} rx={0.5} />
+                  <rect x={ox} y={oy} width={sw} height={t} fill={segA} opacity={segOpacity('a')} rx={0.5} />
                   {/* b: top-right vertical */}
-                  <rect x={ox + sw - t} y={oy} width={t} height={sh} fill={segB} rx={0.5} />
+                  <rect x={ox + sw - t} y={oy} width={t} height={sh} fill={segB} opacity={segOpacity('b')} rx={0.5} />
                   {/* c: bottom-right vertical */}
-                  <rect x={ox + sw - t} y={oy + sh} width={t} height={sh} fill={segC} rx={0.5} />
+                  <rect x={ox + sw - t} y={oy + sh} width={t} height={sh} fill={segC} opacity={segOpacity('c')} rx={0.5} />
                   {/* d: bottom horizontal */}
-                  <rect x={ox} y={oy + sh * 2 - t} width={sw} height={t} fill={segD} rx={0.5} />
+                  <rect x={ox} y={oy + sh * 2 - t} width={sw} height={t} fill={segD} opacity={segOpacity('d')} rx={0.5} />
                   {/* e: bottom-left vertical */}
-                  <rect x={ox} y={oy + sh} width={t} height={sh} fill={segE} rx={0.5} />
+                  <rect x={ox} y={oy + sh} width={t} height={sh} fill={segE} opacity={segOpacity('e')} rx={0.5} />
                   {/* f: top-left vertical */}
-                  <rect x={ox} y={oy} width={t} height={sh} fill={segF} rx={0.5} />
+                  <rect x={ox} y={oy} width={t} height={sh} fill={segF} opacity={segOpacity('f')} rx={0.5} />
                   {/* g: middle horizontal */}
-                  <rect x={ox} y={oy + sh - t / 2} width={sw} height={t} fill={segG} rx={0.5} />
-                  {/* Pin 1 notch */}
-                  <circle cx={w / 2} cy={h} r={2} fill="#0a0a0a" stroke="#444" strokeWidth={0.5} />
-                  {/* Pin labels */}
-                  {/* Pin labels — hidden during run mode for a cleaner display */}
-                  {!simRunning && (
-                    <>
-                      <text x={pinLabelInset} y={h * 0.9 + 1} textAnchor="start" dominantBaseline="middle" {...pinLabelStyle}>1 e</text>
-                      <text x={pinLabelInset} y={h * 0.7 + 1} textAnchor="start" dominantBaseline="middle" {...pinLabelStyle}>2 d</text>
-                      <text x={pinLabelInset} y={h * 0.5 + 1} textAnchor="start" dominantBaseline="middle" {...pinLabelStyle}>3 ⏚</text>
-                      <text x={pinLabelInset} y={h * 0.3 + 1} textAnchor="start" dominantBaseline="middle" {...pinLabelStyle}>4 c</text>
-                      <text x={pinLabelInset} y={h * 0.1 + 1} textAnchor="start" dominantBaseline="middle" {...pinLabelStyle}>5 dp</text>
-                      <text x={w - pinLabelInset} y={h * 0.9 + 1} textAnchor="end" dominantBaseline="middle" {...pinLabelStyle}>b 6</text>
-                      <text x={w - pinLabelInset} y={h * 0.7 + 1} textAnchor="end" dominantBaseline="middle" {...pinLabelStyle}>a 7</text>
-                      <text x={w - pinLabelInset} y={h * 0.5 + 1} textAnchor="end" dominantBaseline="middle" {...pinLabelStyle}>V+ 8</text>
-                      <text x={w - pinLabelInset} y={h * 0.3 + 1} textAnchor="end" dominantBaseline="middle" {...pinLabelStyle}>f 9</text>
-                      <text x={w - pinLabelInset} y={h * 0.1 + 1} textAnchor="end" dominantBaseline="middle" {...pinLabelStyle}>g 10</text>
-                    </>
+                  <rect x={ox} y={oy + sh - t / 2} width={sw} height={t} fill={segG} opacity={segOpacity('g')} rx={0.5} />
+                  {/* DP: decimal point, bottom right of the digit */}
+                  <circle
+                    cx={Math.min(windowX + windowWidth - 1.3, ox + sw + 1.2)}
+                    cy={oy + sh * 2 - t / 2}
+                    r={1}
+                    fill={dpLit ? onColor : offColor}
+                    opacity={segOpacity('dp')}
+                  />
+                  {/* Kind marking: CC (common cathode) or CA (common anode).
+                      Stays visible in run mode so the kind can always be seen. */}
+                  <text
+                    x={w / 2}
+                    y={dh + 7}
+                    textAnchor="middle"
+                    dominantBaseline="middle"
+                    fill="#f1f5f9"
+                    fontSize={pinLabelSize + 1}
+                    fontWeight="700"
+                    fontFamily={CHIP_PIN_LABEL_FONT_FAMILY}
+                    pointerEvents="none"
+                  >
+                    <title>{kindMark === 'CA' ? 'Common anode: COM goes to +, segments are pulled low' : 'Common cathode: COM goes to −, segments are driven high'}</title>
+                    {kindMark}
+                  </text>
+                  {/* Pin 1 notch, next to pin 1 as the pins are laid out */}
+                  {pin1 && (
+                    <circle
+                      cx={pin1.side === 'left' ? 3.5 : w - 3.5}
+                      cy={Math.max(3.5, Math.min(h - 3.5, h * pin1.offset - 6))}
+                      r={1.5}
+                      fill="#0a0a0a"
+                      stroke="#888"
+                      strokeWidth={0.5}
+                    />
                   )}
+                  {/* Pin labels — hidden during run mode for a cleaner display */}
+                  {!simRunning && def.pins.map((pin) => {
+                    const label = sevenSegPinLabel(comp, pin.id, pin.label);
+                    const isLeft = pin.side === 'left';
+                    return (
+                      <text
+                        key={pin.id}
+                        x={isLeft ? pinLabelInset : w - pinLabelInset}
+                        y={h * pin.offset + 0.5}
+                        textAnchor={isLeft ? 'start' : 'end'}
+                        dominantBaseline="middle"
+                        {...pinLabelStyle}
+                      >
+                        {isLeft ? `${pin.number} ${label}` : `${label} ${pin.number}`}
+                      </text>
+                    );
+                  })}
                 </>
               );
             })() : comp.type === 'ledmatrix' ? (() => {
@@ -1917,6 +1975,8 @@ export default function Breadboard({
               // Generic pin label placement: always inside component, inset from pin.
               // Hidden in run mode for a cleaner display.
               const showLabel = !simRunning && def.category !== 'active' && comp.type !== 'switch';
+              // A 7-segment display's COM pins are ground (CC) or power (CA).
+              const pinType = comp.type === 'display7seg' ? sevenSegPinType(comp, pin.id, pin.type) : pin.type;
               const gridUnits = Math.min(def.width, def.height);
               const labelSize = gridUnits <= 1 ? 3.5 : 4;
               const inset = gridUnits <= 1 ? 5 : 7;
@@ -1935,7 +1995,7 @@ export default function Breadboard({
                     cx={px}
                     cy={py}
                     r={4}
-                    fill={pin.type === 'power' ? '#4ade80' : pin.type === 'ground' ? '#3b82f6' : '#94a3b8'}
+                    fill={pinType === 'power' ? '#4ade80' : pinType === 'ground' ? '#3b82f6' : '#94a3b8'}
                     stroke="#0f172a"
                     strokeWidth={1.5}
                     className="pin-target"

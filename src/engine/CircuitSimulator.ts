@@ -7,6 +7,8 @@ import {
 } from '../data/breadboard';
 import { AVRBridge, AVR_GPIO_PINS } from './avrBridge';
 import { solveDenseInPlace } from './mna';
+import { isCommonAnode, segmentJunctionPins, sevenSegCommon, SEVEN_SEG_SEGMENTS } from './sevenSegPolarity';
+import { sevenSegWarning, type SevenSegSegmentReading } from './sevenSegWarnings';
 
 /**
  * Circuit simulator: Modified Nodal Analysis with automatic sub-stepping.
@@ -559,13 +561,42 @@ class LedElem extends Elem {
 
 const SEGMENTS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'dp'];
 
+/**
+ * 7-segment display: eight LED junctions sharing the COM node (pins 3 and 8).
+ *
+ * Source: the 5161AS (common cathode) and 5161BS (common anode) datasheets
+ * (Xiamen ELS / XLITX 0.56" single-digit red displays). Both parts share the
+ * same 10-pin pinout with pins 3 and 8 as COM, joined inside the part. The red
+ * segments are rated VF 1.8 V typical, 2.2 V max (some sheets give 2.0 V
+ * typical) at IF 20 mA, with 30 mA max continuous forward current. The model
+ * uses the red LED_FORWARD_VOLTAGE value (2.0 V at LED_MODEL.iRef = 20 mA,
+ * inside that range) and LED_MODEL.maxSafeCurrent = 30 mA, the same as for
+ * the single LED part.
+ *
+ * The only difference between the two kinds is which end of each junction is
+ * COM (see segmentJunctionPins in sevenSegPolarity.ts): common cathode has
+ * the segment pin as anode and COM as cathode; common anode has COM as anode
+ * and the segment pin as cathode. Every segment uses the same LedJunction, so
+ * forward voltage and current behave identically. avgI is always the forward
+ * current anode→cathode, so the readout below is right for both kinds.
+ */
 class SevenSegElem extends Elem {
   segs: LedJunction[];
-  constructor(comp: PlacedComponent, sim: CircuitSimulator, segNodes: number[], com: number) {
+  constructor(comp: PlacedComponent, sim: CircuitSimulator, public segNodes: number[], public com: number) {
     super(comp, sim);
     const vf = ledVf(comp.properties);
-    const lins = sim.persistFor<LedLin[]>(comp, 'seg7', () => SEGMENTS.map(() => ({ vd: 0, v0: 0, i0: 0, gEff: 1e-12 })));
-    this.segs = SEGMENTS.map((_, i) => new LedJunction(segNodes[i], com, vf, lins[i]));
+    const anode = isCommonAnode(comp);
+    // Separate persisted state per kind, so switching the kind mid-run never
+    // reuses a linearisation from the reversed junction. 'seg7' (cathode) is
+    // the key used before the property existed.
+    const lins = sim.persistFor<LedLin[]>(comp, anode ? 'seg7ca' : 'seg7', () => SEGMENTS.map(() => ({ vd: 0, v0: 0, i0: 0, gEff: 1e-12 })));
+    this.segs = SEGMENTS.map((seg, i) => {
+      const pins = segmentJunctionPins(comp, seg);
+      const comIsAnode = pins?.anode === 'gnd';
+      return comIsAnode
+        ? new LedJunction(com, segNodes[i], vf, lins[i])
+        : new LedJunction(segNodes[i], com, vf, lins[i]);
+    });
   }
   beginTick(): void { for (const s of this.segs) s.reset(); }
   stamp(s: Sys): void { for (const j of this.segs) j.stamp(s); }
@@ -577,21 +608,29 @@ class SevenSegElem extends Elem {
   commit(c: Ctx): void { for (const j of this.segs) j.accumulate(c.x, c.h, this.sim.pwmFrac); }
   save(): unknown { return this.segs.map((j) => ({ ...j.lin })); }
   restore(s: unknown): void { (s as LedLin[]).forEach((l, i) => Object.assign(this.segs[i].lin, l)); }
-  result(res: ComponentState): void {
-    let maxB = 0, worst = -1, worstI = 0;
-    this.segs.forEach((j, i) => {
+  result(res: ComponentState, x: Float64Array): void {
+    let maxB = 0;
+    const segments: SevenSegSegmentReading[] = this.segs.map((j, i) => {
       const cur = j.avgI;
       const key = SEGMENTS[i];
       res[`seg_${key}`] = cur > 0.0005 ? 1 : 0;
       res[`bright_${key}`] = Math.max(0, Math.min(1, cur / LED_MODEL.iRef));
       maxB = Math.max(maxB, cur / LED_MODEL.iRef);
-      if (cur > worstI) { worstI = cur; worst = i; }
+      return {
+        segment: SEVEN_SEG_SEGMENTS[i],
+        forwardV: j.acc.t > 0 ? j.avgV : V(x, j.a) - V(x, j.k),
+        current: cur,
+        pinConnected: this.sim.isAnchored(this.segNodes[i]),
+      };
     });
     res.brightness = Math.max(0, Math.min(1, maxB));
-    if (worstI > LED_MODEL.maxSafeCurrent && worst >= 0) {
-      setWarning(res, 'led_overcurrent',
-        `Segment ${SEGMENTS[worst]} is drawing ${Math.round(worstI * 1000)} mA — drive the display through a resistor (about 220 Ω per segment) or from a driver chip such as the CD4026.`);
-    }
+    const w = sevenSegWarning({
+      kind: sevenSegCommon(this.comp),
+      comConnected: this.sim.isAnchored(this.com),
+      maxSafeCurrent: LED_MODEL.maxSafeCurrent,
+      segments,
+    });
+    if (w) setWarning(res, w.code, w.message);
   }
 }
 

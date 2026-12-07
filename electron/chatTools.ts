@@ -5,7 +5,7 @@ import type Anthropic from '@anthropic-ai/sdk';
  * in the renderer (src/ai/toolValidation.ts) before anything changes.
  *
  * Tools with a closed schema are marked `strict: true` on models that
- * support strict tool use; the two tools with a free-form `properties` map
+ * support strict tool use; the tools with a free-form `properties` map
  * can't be strict (strict requires additionalProperties: false everywhere).
  */
 
@@ -27,6 +27,7 @@ export const CIRCUIT_TOOLS: Anthropic.Tool[] = [
 - row: integer 0-49.
 - DIP chips (width 2) must use col 6 (board 1) or col 22 (board 2); they straddle the centre gap.
 - properties: only keys the type defines (see the catalog or list_component_types), numbers for numeric properties.
+- display7seg: its "common" property is "cathode" (default, common cathode like a 5161AS: wire COM to −, drive segments + through resistors) or "anode" (common anode like a 5161BS: wire COM to +, pull segments − through resistors).
 Returns the new component's ID. Fails (with a reason) for an unknown type, an off-board position or an overlap.`,
     input_schema: {
       type: 'object' as const,
@@ -36,11 +37,28 @@ Returns the new component's ID. Fails (with a reason) for an unknown type, an of
         row: { type: 'integer', description: 'Grid row of the first pin (0-49)' },
         properties: {
           type: 'object',
-          description: 'Optional property values, e.g. {"resistance": 1000} for a resistor',
+          description: 'Optional property values, e.g. {"resistance": 1000} for a resistor or {"common": "anode"} for a common-anode display7seg',
           additionalProperties: { type: ['number', 'string'] },
         },
       },
       required: ['type', 'col', 'row'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'set_component_properties',
+    description: `Change property values of a component already on the board, e.g. {"resistance": 470} for a resistor, or {"common": "anode"} to make a display7seg common anode ("cathode" makes it common cathode). Only keys the type defines. Wires and position stay as they are, so check the wiring still suits the new values (a common-anode display needs COM to +).`,
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        componentId: { type: 'string', description: 'The component ID (e.g. "comp_3")' },
+        properties: {
+          type: 'object',
+          description: 'Property values to set, e.g. {"common": "anode"}',
+          additionalProperties: { type: ['number', 'string'] },
+        },
+      },
+      required: ['componentId', 'properties'],
       additionalProperties: false,
     },
   },
