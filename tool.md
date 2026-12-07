@@ -24,7 +24,7 @@ E101 is a desktop app for Windows and macOS for learning electronics. You place 
 - **Editing**: click a pin to start a wire, click another to end it; select, multi-select (Ctrl+click), drag, rotate (R), copy and paste, undo and redo, zoom and pan.
 - **Files**: New, Open, Save, Save As for `.ecx` circuit files; asks before losing unsaved changes.
 - **Autosave**: the circuit is saved about a second after each change and comes back at the next start.
-- **Examples**: Blink, Counter, AVR Blink, 5x7 Matrix and Necklace from the Examples menu.
+- **Examples**: Blink, Counter, Common-Anode Counter, AVR Blink, 5x7 Matrix and Necklace from the Examples menu.
 - **Export**: a PCB layout preview with routed traces, a KiCad netlist (`.net`) and a parts list (`.csv`).
 - **Custom chips**: JSON files in the `chips` folder add new chip types.
 - **Claude chat**: ask about the circuit, or ask it to build, change or invent parts (it can also change a placed part's values, such as making a 7-segment display common anode); one reply is one undo step, a Stop button ends it, and it asks before clearing a full board.

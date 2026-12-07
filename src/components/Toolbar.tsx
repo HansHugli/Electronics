@@ -5,6 +5,7 @@ const SPEED_OPTIONS = [0.25, 0.5, 1, 2, 5, 10];
 export const DEMOS: { key: string; label: string; title: string }[] = [
   { key: 'blink', label: 'LED Blink (555 timer)', title: 'A 555 timer blinking an LED' },
   { key: 'counter', label: '7-segment counter', title: '555 clock into a CD4026 counting on a 7-segment display' },
+  { key: 'counter-anode', label: '7-segment counter (common anode)', title: 'The same counter on a common-anode display: inverters pull the segments low through resistors' },
   { key: 'avr-blink', label: 'AVR Blink (ATmega328P)', title: 'An ATmega328P running a pre-loaded Blink program' },
   { key: 'matrix', label: '5×7 LED matrix', title: 'ATmega328P and a 74HC595 driving a 5×7 LED matrix' },
   { key: 'necklace', label: 'Necklace (scrolling text)', title: 'Direct-driven 5×7 matrix scrolling text' },

@@ -1,11 +1,11 @@
 // The built-in demo circuits, after the DIP pinout fix and full-length rails.
 import { describe, it, expect } from 'vitest';
-import { CircuitSimulator } from '../../src/engine/CircuitSimulator';
-import { COMPONENT_DEFINITIONS } from '../../src/data/components';
+import { CircuitSimulator, LED_MODEL } from '../../src/engine/CircuitSimulator';
+import { COMPONENT_DEFINITIONS, LED_FORWARD_VOLTAGE } from '../../src/data/components';
 import {
-  createBlinkDemoCircuit, createCounterDemoCircuit, createAVRBlinkDemoCircuit,
+  createBlinkDemoCircuit, createCounterDemoCircuit, createAnodeCounterDemoCircuit, createAVRBlinkDemoCircuit,
   createMatrixDemoCircuit, createNecklaceDemoCircuit,
-  AVR_BLINK_HEX, AVR_MATRIX_HEX, AVR_NECKLACE_HEX,
+  AVR_BLINK_HEX, AVR_MATRIX_HEX, AVR_NECKLACE_HEX, ANODE_COUNTER_RESISTOR,
 } from '../../src/engine/simulation';
 import type { PlacedComponent, Wire, ComponentState } from '../../src/types';
 
@@ -34,6 +34,7 @@ function runner(d: Demo, hex?: string) {
 const DEMOS: [string, () => Demo, string?][] = [
   ['blink', createBlinkDemoCircuit],
   ['counter', createCounterDemoCircuit],
+  ['counter-anode', createAnodeCounterDemoCircuit],
   ['avr-blink', createAVRBlinkDemoCircuit, AVR_BLINK_HEX],
   ['matrix', createMatrixDemoCircuit, AVR_MATRIX_HEX],
   ['necklace', createNecklaceDemoCircuit, AVR_NECKLACE_HEX],
@@ -85,6 +86,40 @@ describe('demo circuits', () => {
     const seg = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].filter((x) => Number(r.last.get('display1')![`seg_${x}`]) === 1).join('');
     const DIG = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg'];
     expect(seg).toBe(DIG[Number(r.last.get('counter1')!.count)]);
+  });
+
+  it('counter-anode: every digit 0-9 shows on the common-anode display, at a current the 74HC04 may sink', () => {
+    const r = runner(createAnodeCounterDemoCircuit());
+    const SEGS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+    const DIG = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg'];
+    const shown = new Map<number, Set<string>>();
+    let maxI = 0, minLitI = Infinity;
+    // The inverters follow the counter one simulation step later, so the step
+    // right after a count is a mix of two digits: judge the settled steps.
+    let prevKey = '';
+    r.run(60, 0.1, (s) => {
+      const count = Number(s.get('counter1')!.count);
+      const d = s.get('display1')!;
+      const lit = SEGS.filter((x) => Number(d[`seg_${x}`]) === 1);
+      const key = `${count}:${lit.join('')}`;
+      const settled = key === prevKey;
+      prevKey = key;
+      if (!settled) return;
+      if (!shown.has(count)) shown.set(count, new Set());
+      shown.get(count)!.add(lit.join(''));
+      for (const x of lit) {
+        const i = Number(d[`bright_${x}`]) * LED_MODEL.iRef;
+        maxI = Math.max(maxI, i);
+        minLitI = Math.min(minLitI, i);
+      }
+    });
+    expect([...shown.keys()].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    for (const [count, patterns] of shown) expect([...patterns], `digit ${count}`).toEqual([DIG[count]]);
+    // (5 V − Vf − VOL) / R: about 3 mA, under the 74HC04's rated 4 mA.
+    const expected = (5 - LED_FORWARD_VOLTAGE.red) / ANODE_COUNTER_RESISTOR;
+    expect(maxI).toBeLessThan(0.004);
+    expect(minLitI).toBeGreaterThan(expected * 0.85);
+    expect(maxI).toBeLessThan(expected * 1.05);
   });
 
   it('avr-blink: the LED on D13 turns on and off', () => {

@@ -35,7 +35,7 @@ npm run electron:dev
 - Custom chip definitions via JSON files (including AI-created components)
 - Configurable simulation speed (0.25x to 10x)
 - Zoom with the mousewheel, the zoom buttons or + / − / 0 / F; pan by dragging the empty board
-- 5 built-in demo circuits: LED Blink, Counter, AVR Blink, 5x7 Matrix, Necklace
+- 6 built-in demo circuits: LED Blink, Counter, Common-Anode Counter, AVR Blink, 5x7 Matrix, Necklace
 
 For detailed usage instructions, see [FEATURES.md](FEATURES.md).
 

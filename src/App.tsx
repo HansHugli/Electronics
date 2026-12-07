@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { PlacedComponent, Wire, Point } from './types';
 import { COMPONENT_DEFINITIONS } from './data/components';
 import { GRID_W, GRID_H, BOARD_X_OFFSET } from './data/breadboard';
-import { createBlinkDemoCircuit, createCounterDemoCircuit, createAVRBlinkDemoCircuit, createMatrixDemoCircuit, createNecklaceDemoCircuit, AVR_BLINK_HEX, AVR_MATRIX_HEX, AVR_NECKLACE_HEX } from './engine/simulation';
+import { createBlinkDemoCircuit, createCounterDemoCircuit, createAnodeCounterDemoCircuit, createAVRBlinkDemoCircuit, createMatrixDemoCircuit, createNecklaceDemoCircuit, AVR_BLINK_HEX, AVR_MATRIX_HEX, AVR_NECKLACE_HEX } from './engine/simulation';
 import { CircuitSimulator } from './engine/CircuitSimulator';
 import { useHistory } from './hooks/useHistory';
 import {
@@ -1215,6 +1215,7 @@ function App({ skipRestore = false }: { skipRestore?: boolean }) {
     const demoMap: Record<string, { name: string; create: () => { components: PlacedComponent[]; wires: Wire[] }; hex?: string }> = {
       blink:      { name: 'LED Blink Demo',     create: createBlinkDemoCircuit },
       counter:    { name: '7-Seg Counter Demo',  create: createCounterDemoCircuit },
+      'counter-anode': { name: 'Common-Anode Counter Demo', create: createAnodeCounterDemoCircuit },
       'avr-blink': { name: 'AVR Blink Demo',    create: createAVRBlinkDemoCircuit, hex: AVR_BLINK_HEX },
       matrix:     { name: '5x7 Matrix Demo',    create: createMatrixDemoCircuit, hex: AVR_MATRIX_HEX },
       necklace:   { name: 'Necklace Demo',      create: createNecklaceDemoCircuit, hex: AVR_NECKLACE_HEX },

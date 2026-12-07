@@ -141,6 +141,88 @@ export function createCounterDemoCircuit(): { components: PlacedComponent[]; wir
   return { components, wires };
 }
 
+/** Segment resistor of the common-anode counter demo, in ohms. */
+export const ANODE_COUNTER_RESISTOR = 1000;
+
+/**
+ * Common-anode counter demo: 555 astable → CD4026 → inverters → 7-segment display.
+ *
+ * The CD4026 drives a segment HIGH to light it, which suits a common-cathode
+ * display. A common-anode display has COM on + and lights a segment when its
+ * pin is pulled LOW, so every CD4026 output goes through an inverter, and the
+ * inverter sinks the segment's current through a resistor:
+ *   I = (5 V − Vf − VOL) / R ≈ (5 − 1.95 − 0.1) / 1 kΩ ≈ 3 mA,
+ * inside the 74HC04's rated 4 mA output current at 4.5 V. A 74HC04 has six
+ * inverters; segment g uses one gate of a 74HC00 with both inputs joined.
+ * The unused 74HC00 inputs are tied to − (CMOS inputs must not float).
+ *
+ * Board 1, all chips across the gap (left pins col 22, right pins col 24):
+ *   CD4026  rows 2-9    Left: CLK(2) INH(3) DEI(4) DEO(5) CO(6) f(7) g(8) VSS(9)
+ *                       Right: VDD(2) RST(3) C̄(4) c(5) b(6) e(7) a(8) d(9)
+ *   74HC04  rows 12-18  Left: 1A 1Y 2A 2Y 3A 3Y GND   Right: VCC 6A 6Y 5A 5Y 4A 4Y
+ *   74HC00  rows 21-27  Left: 1A 1B 1Y 2A 2B 2Y GND   Right: VCC 4B 4A 4Y 3B 3A 3Y
+ *   Resistors rows 30-37, each on strips of its own
+ *   Display rows 42-46  Left: e d COM c DP            Right: g f COM a b
+ */
+export function createAnodeCounterDemoCircuit(): { components: PlacedComponent[]; wires: Wire[] } {
+  const base = create555Blinker({ ra: 10000, rb: 68000, c: 47, withLed: false });
+  const segs = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+  // Resistor places: top pin hole (col, row); the bottom pin is two rows down.
+  const rPlace: [number, number][] = [[19, 30], [20, 31], [19, 34], [20, 35], [26, 30], [27, 31], [26, 34]];
+  /** The inverter of segment i: input and output pin. */
+  const inv = (i: number) => (i < 6
+    ? { in: cp('inv1', `${i + 1}a`), out: cp('inv1', `${i + 1}y`) }
+    : { in: cp('nand1', '1a'), out: cp('nand1', '1y') });
+  const components: PlacedComponent[] = [
+    ...base.components,
+    { id: 'counter1', type: 'cd4026', position: chipTop(22, 2), rotation: 0, properties: {}, state: { count: 0 } },
+    { id: 'inv1', type: 'gate_not', position: chipTop(22, 12), rotation: 0, properties: {}, state: {} },
+    { id: 'nand1', type: 'gate_nand', position: chipTop(22, 21), rotation: 0, properties: {}, state: {} },
+    ...segs.map((s, i): PlacedComponent => ({
+      id: `rseg_${s}`, type: 'resistor', position: vPos(rPlace[i][0], rPlace[i][1]), rotation: 0,
+      properties: { resistance: ANODE_COUNTER_RESISTOR }, state: {},
+    })),
+    { id: 'display1', type: 'display7seg', position: chipTop(22, 42), rotation: 0, properties: { color: 'red', common: 'anode' }, state: {} },
+  ];
+  const wires: Wire[] = [
+    ...base.wires,
+    // Board 0 rails → board 1 left rails
+    w('w15', bh(0, 30), bh(16, 30), RED),
+    w('w16', bh(1, 31), bh(17, 31), BLUE),
+    // Chip power: + rail → VDD/VCC (right strip, top row), − rail → VSS/GND (left strip, bottom row)
+    w('w20', bh(16, 2), bh(28, 2), RED),
+    w('w21', bh(17, 9), bh(18, 9), BLUE),
+    w('w25', bh(16, 12), bh(28, 12), RED),
+    w('w26', bh(17, 18), bh(18, 18), BLUE),
+    w('w27', bh(16, 21), bh(28, 21), RED),
+    w('w28', bh(17, 27), bh(18, 27), BLUE),
+    // CD4026: RST and INH low, DEI (display enable) high
+    w('w22', cp('counter1', 'rst'), bh(17, 5), BLUE),
+    w('w23', cp('counter1', 'inh'), bh(17, 3), BLUE),
+    w('w24', cp('counter1', 'en'), bh(16, 4), RED),
+    // 555 OUT → CD4026 CLK
+    w('w30', cp('timer1', 'out'), cp('counter1', 'clk'), YELLOW),
+    // Segment g's inverter: both NAND inputs joined
+    w('w31', cp('nand1', '1a'), cp('nand1', '1b'), ORANGE),
+    // Unused 74HC00 inputs → − rail
+    w('w32', cp('nand1', '2a'), cp('nand1', '2b'), BLUE),
+    w('w33', cp('nand1', '2b'), bh(17, 25), BLUE),
+    w('w34', cp('nand1', '4b'), cp('nand1', '4a'), BLUE),
+    w('w35', cp('nand1', '4a'), cp('nand1', '3b'), BLUE),
+    w('w36', cp('nand1', '3b'), cp('nand1', '3a'), BLUE),
+    w('w37', cp('nand1', '3a'), bh(17, 26), BLUE),
+    // CD4026 → inverter → resistor → display segment
+    ...segs.flatMap((s, i) => [
+      w(`w4${i}`, cp('counter1', `out_${s}`), inv(i).in, ORANGE),
+      w(`w6${i}`, inv(i).out, cp(`rseg_${s}`, 'b'), PURPLE),
+      w(`w7${i}`, cp(`rseg_${s}`, 'a'), cp('display1', s), GREEN),
+    ]),
+    // Display common anode (left strip row 44) → + rail
+    w('w51', bh(16, 44), bh(18, 44), RED),
+  ];
+  return { components, wires };
+}
+
 /**
  * Hand-assembled AVR machine code for the classic Arduino Blink sketch:
  *

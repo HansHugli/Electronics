@@ -289,6 +289,7 @@ Load them from the **Examples** menu.
 
 - **Blink** — 555 astable circuit driving an LED (Ra=47k, Rb=68k, C=47uF)
 - **Counter** — 555 astable driving a CD4026 decade counter into a 7-segment display
+- **Common-Anode Counter** — the same counter on a common-anode display. COM goes to +, and each CD4026 output goes through an inverter (a 74HC04, plus one 74HC00 gate for segment g) that pulls its segment low through a 1 kΩ resistor, about 3 mA per segment
 - **AVR Blink** — ATmega328P running a pre-loaded Arduino Blink sketch (pin 13 LED toggle with ~1s delay)
 - **5x7 Matrix** — ATmega328P bit-banging a 74HC595 shift register to multiplex three animated patterns (heart, square, X) on a 5x7 LED matrix. Demonstrates AVR-driven edge replay into the shift register and the matrix renderer's sliding-window aggregation that reconstructs row-multiplexed scans into a steady image.
 - **Necklace** — Direct-AVR-driven 5x7 LED matrix with scrolling text animation, demonstrating the ATmega328P driving a matrix without external shift registers.
