@@ -35,6 +35,26 @@ const PIN_TO_ARDUINO: Record<string, number> = {
   pc0: 14, pc1: 15, pc2: 16, pc3: 17, pc4: 18, pc5: 19,
 };
 
+/** Standard serial rates a sketch is likely to ask for. */
+const STANDARD_BAUDS = [
+  300, 600, 1200, 2400, 4800, 9600, 14400, 19200, 28800, 38400, 57600,
+  76800, 115200, 230400, 250000, 500000, 1000000, 2000000,
+];
+
+/**
+ * The standard baud rate an actual USART rate stands for: the nearest
+ * standard rate when it is within 3% (Arduino's 9600 is 9615, its 115200 is
+ * 117647), otherwise the actual rate rounded.
+ */
+export function nominalBaud(actual: number): number {
+  if (!Number.isFinite(actual) || actual <= 0) return 0;
+  let best = STANDARD_BAUDS[0];
+  for (const b of STANDARD_BAUDS) {
+    if (Math.abs(actual - b) / b < Math.abs(actual - best) / best) best = b;
+  }
+  return Math.abs(actual - best) / best <= 0.03 ? best : Math.round(actual);
+}
+
 /** GPIO pin ids of the ATmega328P that the simulator models. */
 export const AVR_GPIO_PINS = Object.keys(PIN_TO_ARDUINO);
 
@@ -349,6 +369,22 @@ export class AVRBridge {
     this.feedSerial();
   }
 
+  /**
+   * The baud rate the running sketch set on USART0, from UBRR0 and U2X0 with
+   * the CPU clock, snapped to the standard rate it is meant to be (Arduino's
+   * 9600 is really 9615). Null when there is no program, the chip is held in
+   * reset, or neither the receiver nor the transmitter is enabled.
+   */
+  get serialBaud(): number | null {
+    const cpu = this.cpu;
+    if (!cpu || this.inReset) return null;
+    const ucsrb = cpu.data[usart0Config.UCSRB];
+    if ((ucsrb & 0x18) === 0) return null; // RXEN0 (bit 4) | TXEN0 (bit 3)
+    const ubrr = ((cpu.data[usart0Config.UBRRH] & 0x0f) << 8) | cpu.data[usart0Config.UBRRL];
+    const u2x = (cpu.data[usart0Config.UCSRA] & 0x02) !== 0;
+    return nominalBaud(this.clockFreq / ((u2x ? 8 : 16) * (ubrr + 1)));
+  }
+
   private feedSerial(): void {
     if (!this.usart || this.serialIn.length === 0) return;
     if (this.usart.rxBusy || !this.usart.rxEnable) return;
@@ -422,6 +458,8 @@ export class AVRBridge {
    */
   runFor(seconds: number): void {
     if (!this.cpu || this.inReset || !(seconds > 0)) return;
+    // Text queued while the receiver was off goes in once the sketch enables it.
+    this.feedSerial();
     this.cycleDebt += this.clockFreq * seconds;
     const n = Math.floor(this.cycleDebt);
     this.cycleDebt -= n;

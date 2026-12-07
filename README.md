@@ -19,6 +19,7 @@ npm run electron:dev
 - 555 Timer, CD4026 counter, 74HC595 shift register, 74HC74 D flip-flop, 7805 voltage regulator
 - ATmega328P (Arduino Uno) with real AVR code execution via avr8js
 - Arduino sketch editor with arduino-cli compilation
+- Serial Monitor at 9600 baud, both ways: type a line and Send (Enter) to the chosen ATmega328P's `Serial.read()`, with No line ending or Newline; with more than one ATmega328P, Send to picks the receiver; sending is off, with the reason shown, when there is no ATmega328P, the simulation is stopped or no program is loaded; a note shows when the sketch's baud rate isn't 9600
 - Modified Nodal Analysis (MNA) analog simulation engine: Newton-solved LEDs, op-amps in the circuit solution, second-order (BDF2) integration with automatic sub-steps
 - Simulation clock tied to real time, so circuits run at the same pace on any PC
 - "Why isn't it working?" warnings: reversed or unprotected LEDs, short circuits, unpowered chips, floating inputs, 7-segment displays wired as the wrong kind (common cathode vs common anode)

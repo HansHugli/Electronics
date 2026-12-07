@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { PlacedComponent, Wire, Point } from './types';
 import { COMPONENT_DEFINITIONS } from './data/components';
 import { GRID_W, GRID_H, BOARD_X_OFFSET } from './data/breadboard';
@@ -23,6 +23,7 @@ import AboutDialog from './components/AboutDialog';
 import SettingsDialog from './components/SettingsDialog';
 import SketchEditor from './components/SketchEditor';
 import SerialMonitor from './components/SerialMonitor';
+import { controllers } from './components/serialMonitorLogic';
 import PCBView from './components/PCBView';
 import ContextMenu from './components/ContextMenu';
 import UsagePanel from './components/UsagePanel';
@@ -141,6 +142,11 @@ function App({ skipRestore = false }: { skipRestore?: boolean }) {
   /** False until the autosave restore has finished or failed: autosave must not run before (D2). */
   const [restoreDone, setRestoreDone] = useState(false);
   const simulator = useRef(new CircuitSimulator());
+  const serialControllers = useMemo(() => controllers(components), [components]);
+  const handleSerialSend = useCallback(
+    (componentId: string, text: string) => simulator.current.sendSerial(componentId, text),
+    [],
+  );
   const history = useHistory();
   const toasts = useToasts();
   const showToast = toasts.show;
@@ -1481,6 +1487,8 @@ function App({ skipRestore = false }: { skipRestore?: boolean }) {
           visible={serialVisible}
           onToggle={() => setSerialVisible((v) => !v)}
           simRunning={simRunning}
+          controllers={serialControllers}
+          onSend={handleSerialSend}
         />
       </div>
       <div

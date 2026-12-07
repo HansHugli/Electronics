@@ -1315,6 +1315,9 @@ class AvrElem extends Elem {
     }
     res.serialOutput = b.serialOutput.join('');
     res.serialLength = b.serialTotal;
+    const baud = b.serialBaud;
+    if (baud === null) delete res.serialBaud;
+    else res.serialBaud = baud;
     res.running = this.held ? 0 : 1;
     if (!this.powered) {
       setWarning(res, 'unpowered', 'The ATmega has no power — connect VCC (pin 7) and AVCC (pin 20) to +, and GND (pins 8 and 22) to −.');
@@ -1440,8 +1443,21 @@ export class CircuitSimulator {
   }
 
   /** Send text to an ATmega's serial input (Serial.read() in the sketch). */
-  sendSerial(componentId: string, text: string): void {
-    this.avrBridges.get(componentId)?.sendSerial(text);
+  sendSerial(componentId: string, text: string): boolean {
+    const bridge = this.avrBridges.get(componentId);
+    if (!bridge || !bridge.isLoaded()) return false;
+    bridge.sendSerial(text);
+    return true;
+  }
+
+  /**
+   * The baud rate the ATmega's sketch set in its USART registers, or null for an
+   * unknown id, no program, no rate set, or a chip held in reset.
+   */
+  serialBaud(componentId: string): number | null {
+    const bridge = this.avrBridges.get(componentId);
+    if (!bridge || !bridge.isLoaded()) return null;
+    return bridge.serialBaud;
   }
 
   /** @internal persistent state per component and model kind */
