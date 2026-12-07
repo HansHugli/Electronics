@@ -39,7 +39,13 @@ Values can be typed with SI prefixes or resistor codes: `220`, `4.7k`, `4k7`, `1
 
 ### Output
 - **LED** (1x1) — configurable colour; its forward voltage follows the colour (red about 2 V, blue and white about 3.2 V), and it glows in proportion to its current. The flat side marks the cathode; **Flip polarity** in the properties panel turns it round.
-- **7-Segment Display** (2x5) — common cathode; each segment is a real LED, so it needs current-limiting resistors
+- **7-Segment Display** (2x5) — common cathode or common anode, chosen with **Common Pin** in the properties panel. Each segment is a real LED junction (same forward voltage in both kinds), so every segment needs its own current-limiting resistor (about 220 Ω is a typical value).
+  - Both kinds use the 5161 pinout: 1 e, 2 d, 3 COM, 4 c, 5 DP, 6 b, 7 a, 8 COM, 9 f, 10 g. The two COM pins are joined inside the part.
+  - **Common cathode (CC, e.g. 5161AS):** COM goes to −, and a segment lights when its pin is driven high through its resistor. A CD4026 can drive it directly, because its outputs are active high.
+  - **Common anode (CA, e.g. 5161BS):** COM goes to +, and a segment lights when its pin is pulled low through its resistor; a pin held high stays dark. A CD4026 doesn't suit it.
+  - The body shows **CC** or **CA**, and the COM pins are labelled **COM−** or **COM+**.
+  - Circuits and demos saved before this choice existed load as common cathode and behave as before.
+  - The PCB / KiCad export puts the COM pins on the GND net for common cathode and on the VCC net for common anode.
 
 ### Chips
 - **555 Timer** (2x4) — full 8-pin DIP with threshold comparators, RESET and CONTROL; timing follows the datasheet formulas
@@ -125,7 +131,7 @@ Inside each frame the simulator takes as many small steps as the circuit needs: 
 
 ### Why isn't it working?
 
-When something is wrong, the part gets a warning badge, and the **Why isn't it working?** list shows every problem in plain words, for example a reversed LED, an LED without a resistor (with a suggested value), a short circuit, a chip without power, or an unconnected input. Click an entry to select the part.
+When something is wrong, the part gets a warning badge, and the **Why isn't it working?** list shows every problem in plain words, for example a reversed LED, an LED without a resistor (with a suggested value), a short circuit, a chip without power, or an unconnected input. A 7-segment display wired as the other kind (COM on the wrong side for common cathode or common anode) is reported with the right wiring for the kind you chose, and so is a display whose COM isn't connected. Click an entry to select the part.
 
 ### Run-Mode Display
 

@@ -21,7 +21,7 @@ npm run electron:dev
 - Arduino sketch editor with arduino-cli compilation
 - Modified Nodal Analysis (MNA) analog simulation engine: Newton-solved LEDs, op-amps in the circuit solution, second-order (BDF2) integration with automatic sub-steps
 - Simulation clock tied to real time, so circuits run at the same pace on any PC
-- "Why isn't it working?" warnings: reversed or unprotected LEDs, short circuits, unpowered chips, floating inputs
+- "Why isn't it working?" warnings: reversed or unprotected LEDs, short circuits, unpowered chips, floating inputs, 7-segment displays wired as the wrong kind (common cathode vs common anode)
 - Oscilloscope with multi-channel voltage probing
 - In-app Claude AI assistant that can build circuits directly on the board via tool use
 - API key entered in E101 (encrypted by the OS) or read from a shared `provider-keys.json` used by other apps too; a changed shared key waits for your confirmation

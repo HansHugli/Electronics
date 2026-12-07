@@ -14,10 +14,10 @@ E101 is a desktop app for Windows and macOS for learning electronics. You place 
 ## Features
 
 - **Breadboard**: two boards with full-length power rails, 5-hole strips and a centre gap; hover a hole to see what it is connected to.
-- **Parts**: power supply (DC or AC), function generator, 7805 regulator, resistor, capacitor, potentiometer, switch and pushbutton, LED, 7-segment display (common cathode or common anode), 5x7 LED matrix, multimeter.
+- **Parts**: power supply (DC or AC), function generator, 7805 regulator, resistor, capacitor, potentiometer, switch and pushbutton, LED, 7-segment display (common cathode or common anode, chosen per display; older circuits load as common cathode), 5x7 LED matrix, multimeter.
 - **Chips**: 555 timer, CD4026 counter, 74HC00, 74HC04, 74HC08, 74HC32 gates, 74HC595 shift register, 74HC74 flip-flop, LM741 op-amp, ATmega328P, all pinned out like the real parts.
 - **Simulation**: an analog circuit solver at real-time pace, speed 0.25x to 10x, with an Accuracy option for finer steps; values with readouts under the parts.
-- **Why isn't it working?**: a list of problems in plain words, such as a reversed LED, an LED with no resistor, a short, a chip with no power or a floating input; click one to select the part.
+- **Why isn't it working?**: a list of problems in plain words, such as a reversed LED, an LED with no resistor, a short, a chip with no power, a floating input or a 7-segment display wired as the wrong kind; click one to select the part.
 - **Oscilloscope**: probe up to 6 parts and watch their voltages.
 - **Arduino**: load a `.hex` file into the ATmega328P, or write a sketch in the Sketch Editor and compile it with arduino-cli; Serial output at 9600 baud shows in the Serial Monitor.
 - **Editing**: click a pin to start a wire, click another to end it; select, multi-select (Ctrl+click), drag, rotate (R), copy and paste, undo and redo, zoom and pan.
