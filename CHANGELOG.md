@@ -2,6 +2,35 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.3.0](https://github.com/HansHugli/Electronics/compare/v0.2.1...v0.3.0) (2026-12-07)
+
+
+### Features
+
+* Claude chat tools and circuit context know the property (W1-M5) ([875f296](https://github.com/HansHugli/Electronics/commit/875f2969a63ab71b4e6c5b04e48605d7785f314a))
+* Common-anode property and polarity rules (W1-M1) ([1ac5406](https://github.com/HansHugli/Electronics/commit/1ac5406dbc3e709259c0fd62346fe54107826278))
+* Engine models common-anode segments as real LED junctions (W1-M2) ([71d340a](https://github.com/HansHugli/Electronics/commit/71d340a043e3ea46ba541b043af71d2ff9ed91c8))
+* Engine: sketch baud rate and multi-byte receive (W2-M1) ([3b326b2](https://github.com/HansHugli/Electronics/commit/3b326b290e9704a00bf77639f0e9beb571a0124f))
+* **examples:** a counting common-anode 7-segment example ([dda04c2](https://github.com/HansHugli/Electronics/commit/dda04c2a7fb166aa492a6c4d575296cbac16fe9c))
+* Plain decision functions for the Serial Monitor (W2-M2) ([99f93b2](https://github.com/HansHugli/Electronics/commit/99f93b2422c9554bc7e747ddebcbe90283ef432d))
+* Readout, drawing and PCB naming for both kinds (W1-M4) ([3e41c94](https://github.com/HansHugli/Electronics/commit/3e41c94208ea01a1bd38d6a9f76922385f3bc277))
+* Route sent text to the chosen ATmega328P (W2-M3) ([3459c0b](https://github.com/HansHugli/Electronics/commit/3459c0bfd8c5dcfc566c0cf272bf29657beb86c4))
+* Serial Monitor disables sending and says why when the chosen chip is stopped (W3-M2) ([820aefb](https://github.com/HansHugli/Electronics/commit/820aefb58a1f5e64cc7baee47c1b29828d5f85e7))
+* Serial Monitor input line, Send and line ending (W2-M4) ([f1edece](https://github.com/HansHugli/Electronics/commit/f1edece50472a3794a8c11454e903db7e07466a5))
+* Warnings right for both kinds (W1-M3) ([cea13d8](https://github.com/HansHugli/Electronics/commit/cea13d8ef299b8264d63f3a8fa1c3ce94e3d7b8b))
+
+
+### Bug Fixes
+
+* Engine refuses serial text to a held or unpowered ATmega328P (W3-M1) ([5e2d5b6](https://github.com/HansHugli/Electronics/commit/5e2d5b612b1eacd6ff3d462d2bfde4fa2c628845))
+
+
+### Documentation
+
+* Docs for common-anode displays (W1-M6) ([6fa532c](https://github.com/HansHugli/Electronics/commit/6fa532c621b5cd8b6663afee420065d19be24604))
+* Docs for serial input (W2-M5) ([89ccec8](https://github.com/HansHugli/Electronics/commit/89ccec80f0fe52ff0d2854930fd506a5e5c339da))
+* Docs match the stopped-chip behaviour; all checks pass (W3-M3) ([0faae27](https://github.com/HansHugli/Electronics/commit/0faae27a58f76dee243ac09f3afb54790b706df2))
+
 ## [0.2.1](https://github.com/HansHugli/Electronics/compare/v0.2.0...v0.2.1) (2026-11-28)
 
 
